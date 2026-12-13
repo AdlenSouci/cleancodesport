@@ -5,7 +5,6 @@ use App\Application\PageCours;
 use App\Domain\Cours;
 use App\Domain\ResultatInscription;
 
-// CoursJson — mapping domaine → JSON du contrat OpenAPI (couche HTTP uniquement).
 final class CoursJson
 {
     /** @return array{id: string, intitule: string, places: int, debut: string, nombreInscrits: int, placesRestantes: int} */

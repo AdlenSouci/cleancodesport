@@ -3,7 +3,6 @@ namespace App\Application;
 
 use App\Domain\Cours;
 
-// PageCours — résultat de pagination offset pour ListerCours.
 final class PageCours
 {
     /** @param list<Cours> $items */

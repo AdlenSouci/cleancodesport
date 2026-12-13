@@ -3,12 +3,7 @@ info:
   title: Service métier — cours de sport
   version: 0.1.0
   description: |
-    Contrat design-first du sport-service.
-
-    **Pagination (offset)** : `GET /cours` accepte `limit` (taille de page, défaut 20,
-    max 100) et `offset` (nombre d'éléments à sauter, défaut 0). La réponse contient
-    `items`, `total` (nombre total de cours), `limit` et `offset` pour permettre au
-    client de parcourir la collection.
+    API des cours. GET /cours : pagination offset (limit, offset, total).
   license:
     name: MIT
     identifier: MIT

@@ -16,7 +16,6 @@ use Slim\App;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Tests\Doublures\GenerateurIdentifiantPrevisible;
 
-/** Tests de la matrice d'erreurs (fichier exigé par le TP). */
 class MatriceErreursK9 extends TestCase
 {
     private const ALICE = '11111111-1111-4111-8111-111111111111';
@@ -138,7 +137,6 @@ class MatriceErreursK9 extends TestCase
     }
 }
 
-/** Repository de test : plante à l'enregistrement pour provoquer un 500. */
 final class CoursRepositoryPlante implements CoursRepository
 {
     public function enregistrer(Cours $cours): void

@@ -1,8 +1,6 @@
 <?php
 declare(strict_types=1);
 
-// Composition root : câble les adapters et lance l'application HTTP (Slim).
-
 require __DIR__ . '/../vendor/autoload.php';
 
 use App\Application\ConsulterCours;
@@ -14,7 +12,6 @@ use App\Infrastructure\Http\CreerApplicationHttp;
 use App\Infrastructure\Postgres\CoursRepositoryPostgres;
 use App\Infrastructure\Uuid\GenerateurUuid;
 
-// Docker fournit DATABASE_URL=postgres://app:app@postgres:5432/sport
 $databaseUrl = getenv('DATABASE_URL') ?: 'postgres://app:app@localhost:5433/sport';
 $parts = parse_url($databaseUrl);
 if ($parts === false || !isset($parts['host'], $parts['path'])) {

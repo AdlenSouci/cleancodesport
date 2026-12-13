@@ -1,7 +1,6 @@
 <?php
 namespace App\Application;
 
-// EntreeInvalide — entrée HTTP refusée à la frontière (schéma).
 final class EntreeInvalide extends ErreurApplication
 {
     /** @param list<array{champ: string, message: string}> $erreurs */

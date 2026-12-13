@@ -14,7 +14,6 @@ use Slim\App;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Tests\Doublures\GenerateurIdentifiantPrevisible;
 
-// Tests HTTP sans réseau ni Docker : app Slim + repository en mémoire.
 final class RoutesCoursTest extends TestCase
 {
     private App $app;

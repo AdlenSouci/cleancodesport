@@ -20,7 +20,6 @@ use Slim\Factory\AppFactory;
 use Slim\Exception\HttpNotFoundException;
 use Throwable;
 
-// CreerApplicationHttp — fabrique Slim branchée sur les cas d'usage (composition côté infra).
 final class CreerApplicationHttp
 {
     private const TYPE_BASE = 'https://exemple.fr/problemes/';

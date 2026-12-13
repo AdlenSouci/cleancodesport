@@ -1,7 +1,6 @@
 <?php
 namespace App\Domain;
 
-// Cours — AGRÉGAT : un cours collectif, ses inscrits et sa liste d'attente.
 final class Cours
 {
     private string $id;
@@ -23,7 +22,7 @@ final class Cours
     }
 
     /**
-     * Relecture depuis la persistance (pas une règle métier).
+     * Recharge un cours déjà enregistré.
      * @param list<string> $inscrits
      * @param list<string> $listeAttente
      */

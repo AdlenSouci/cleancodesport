@@ -3,8 +3,6 @@ namespace App\Application;
 
 use App\Domain\Cours;
 
-// ConsulterInscription — CAS D'USAGE : lecture de l'inscription d'un participant à un cours.
-//Location renvoie à cette ressource
 final class ConsulterInscription
 {
     public function __construct(private CoursRepository $coursRepository)
