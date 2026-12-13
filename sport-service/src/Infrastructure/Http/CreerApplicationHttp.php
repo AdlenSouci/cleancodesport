@@ -59,8 +59,8 @@ final class CreerApplicationHttp
     {
         [$status, $type, $title] = match (true) {
             $exception instanceof EntreeInvalide => [400, 'entree-invalide', $exception->getMessage()],
-            $exception instanceof CapaciteInvalide => [422, 'capacite-invalide', $exception->getMessage()],
-            $exception instanceof ParticipantDejaInscrit => [409, 'participant-deja-inscrit', $exception->getMessage()],
+            $exception instanceof CapaciteInvalide => [422, $exception->code(), $exception->getMessage()],
+            $exception instanceof ParticipantDejaInscrit => [409, $exception->code(), $exception->getMessage()],
             $exception instanceof ConflitDeVersion => [409, 'conflit-de-version', $exception->getMessage()],
             $exception instanceof CoursIntrouvable => [404, 'cours-introuvable', $exception->getMessage()],
             $exception instanceof InscriptionIntrouvable => [404, 'inscription-introuvable', $exception->getMessage()],
@@ -76,6 +76,10 @@ final class CreerApplicationHttp
             'status' => $status,
             'instance' => (string) $request->getUri()->getPath(),
         ];
+
+        if ($exception instanceof EntreeInvalide && $exception->erreurs !== []) {
+            $corps['erreurs'] = $exception->erreurs;
+        }
 
         $response->getBody()->write(json_encode($corps, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
         return $response

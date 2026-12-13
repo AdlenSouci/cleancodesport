@@ -45,3 +45,25 @@ flowchart TB
 Les dépendances vont toujours vers le bas : `Infrastructure → Application → Domain`.
 `Domain` n'importe rien ; `Application` n'importe rien d'`Infrastructure`.
 La doublure `GenerateurIdentifiantPrevisible` (tests) implémente `GenerateurIdentifiant`.
+
+
+## Erreurs HTTP (TP-03)
+
+Frontière retenue :
+- **400** : entrée mal formée (type / format / champ manquant) — refusée à la frontière HTTP.
+- **422** : forme correcte, mais règle métier refusée (ex. capacité < 1).
+- **404** : ressource absente.
+- **409** : conflit d'état (déjà inscrit, écriture concurrente).
+
+| Erreur | Statut | Route |
+|---|---|---|
+| Corps JSON / champ invalide (ex. `places` en texte) | 400 | `POST /cours` |
+| `limit` / `offset` hors bornes | 400 | `GET /cours` |
+| `coursId` inconnu | 404 | `GET /cours/{coursId}` |
+| Inscription absente | 404 | `GET /cours/{coursId}/inscriptions/{participantId}` |
+| Participant déjà inscrit | 409 | `POST /cours/{coursId}/inscriptions` |
+| Conflit de version | 409 | écriture concurrente sur un cours |
+| Capacité < 1 | 422 | `POST /cours` |
+
+Les schémas HTTP refusent les **champs inconnus** (`additionalProperties: false`) : le client
+ne peut pas envoyer de propriétés hors contrat.

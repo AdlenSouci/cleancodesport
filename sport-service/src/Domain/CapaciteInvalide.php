@@ -8,4 +8,9 @@ final class CapaciteInvalide extends ErreurDomaine
     {
         parent::__construct("Une capacité doit être d'au moins 1 place, reçu : {$capacite}");
     }
+
+    public function code(): string
+    {
+        return 'capacite-invalide';
+    }
 }

@@ -11,9 +11,10 @@ use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Slim\App;
 
-// RoutesCours — ADAPTER HTTP : traduit les requêtes REST en appels de cas d'usage.
 final class RoutesCours
 {
+    private static ?ValideurRequete $valideur = null;
+
     public static function enregistrer(
         App $app,
         CreerCours $creerCours,
@@ -22,6 +23,8 @@ final class RoutesCours
         InscrireParticipant $inscrireParticipant,
         ConsulterInscription $consulterInscription,
     ): void {
+        $valideur = self::valideur();
+
         $app->get('/sante', function (Request $request, Response $response): Response {
             return self::json($response, ['statut' => 'ok']);
         });
@@ -54,21 +57,20 @@ HTML;
             return $response->withHeader('Content-Type', 'text/html; charset=utf-8');
         });
 
-        $app->get('/cours', function (Request $request, Response $response) use ($listerCours): Response {
-            $q = $request->getQueryParams();
-            $limit = isset($q['limit']) ? (int) $q['limit'] : 20;
-            $offset = isset($q['offset']) ? (int) $q['offset'] : 0;
+        $app->get('/cours', function (Request $request, Response $response) use ($listerCours, $valideur): Response {
+            [$limit, $offset] = self::paginationDepuisRequete($request, $valideur);
             $page = $listerCours->executer($limit, $offset);
             return self::json($response, CoursJson::depuisPage($page));
         });
 
-        $app->post('/cours', function (Request $request, Response $response) use ($creerCours): Response {
-            $corps = self::corpsJson($request);
-            $intitule = self::chaineRequise($corps, 'intitule');
-            $places = self::entierRequis($corps, 'places');
-            $debut = self::dateRequise($corps, 'debut');
+        $app->post('/cours', function (Request $request, Response $response) use ($creerCours, $valideur): Response {
+            $corps = $valideur->valider(self::corpsJson($request), Schemas::creerCours());
 
-            $cours = $creerCours->executer($intitule, $places, $debut);
+            $cours = $creerCours->executer(
+                $corps['intitule'],
+                $corps['places'],
+                new \DateTimeImmutable($corps['debut']),
+            );
 
             return self::json(
                 $response->withHeader('Location', '/cours/' . $cours->id())->withStatus(201),
@@ -76,16 +78,20 @@ HTML;
             );
         });
 
-        $app->get('/cours/{coursId}', function (Request $request, Response $response, array $args) use ($consulterCours): Response {
-            $cours = $consulterCours->executer((string) $args['coursId']);
+        $app->get('/cours/{coursId}', function (Request $request, Response $response, array $args) use ($consulterCours, $valideur): Response {
+            $ids = $valideur->valider(['coursId' => (string) $args['coursId']], Schemas::identifiantCours());
+            $cours = $consulterCours->executer($ids['coursId']);
             return self::json($response, CoursJson::depuisCours($cours));
         });
 
-        // Une inscription est une sous-ressource créée : 201 + Location vers la ressource créée
-        $app->post('/cours/{coursId}/inscriptions', function (Request $request, Response $response, array $args) use ($inscrireParticipant): Response {
-            $coursId = (string) $args['coursId'];
-            $corps = self::corpsJson($request);
-            $participantId = self::chaineRequise($corps, 'participantId');
+        $app->post('/cours/{coursId}/inscriptions', function (Request $request, Response $response, array $args) use ($inscrireParticipant, $valideur): Response {
+            $ids = $valideur->valider(
+                ['coursId' => (string) $args['coursId']],
+                Schemas::identifiantCours(),
+            );
+            $corps = $valideur->valider(self::corpsJson($request), Schemas::inscrireParticipant());
+            $coursId = $ids['coursId'];
+            $participantId = $corps['participantId'];
 
             $resultat = $inscrireParticipant->executer($coursId, $participantId);
 
@@ -97,11 +103,56 @@ HTML;
             );
         });
 
-        $app->get('/cours/{coursId}/inscriptions/{participantId}', function (Request $request, Response $response, array $args) use ($consulterInscription): Response {
-            $participantId = (string) $args['participantId'];
-            $cours = $consulterInscription->executer((string) $args['coursId'], $participantId);
-            return self::json($response, CoursJson::depuisInscription($cours, $participantId));
+        $app->get('/cours/{coursId}/inscriptions/{participantId}', function (Request $request, Response $response, array $args) use ($consulterInscription, $valideur): Response {
+            $ids = $valideur->valider(
+                [
+                    'coursId' => (string) $args['coursId'],
+                    'participantId' => (string) $args['participantId'],
+                ],
+                Schemas::identifiantsInscription(),
+            );
+            $cours = $consulterInscription->executer($ids['coursId'], $ids['participantId']);
+            return self::json($response, CoursJson::depuisInscription($cours, $ids['participantId']));
         });
+    }
+
+    /** @return array{0: int, 1: int} */
+    private static function paginationDepuisRequete(Request $request, ValideurRequete $valideur): array
+    {
+        $q = $request->getQueryParams();
+        $limit = 20;
+        $offset = 0;
+
+        $params = [];
+        if (array_key_exists('limit', $q)) {
+            if (!is_numeric($q['limit']) || str_contains((string) $q['limit'], '.')) {
+                throw new EntreeInvalide('limit doit être un entier', [
+                    ['champ' => 'limit', 'message' => 'doit être un entier'],
+                ]);
+            }
+            $params['limit'] = (int) $q['limit'];
+        }
+        if (array_key_exists('offset', $q)) {
+            if (!is_numeric($q['offset']) || str_contains((string) $q['offset'], '.')) {
+                throw new EntreeInvalide('offset doit être un entier', [
+                    ['champ' => 'offset', 'message' => 'doit être un entier'],
+                ]);
+            }
+            $params['offset'] = (int) $q['offset'];
+        }
+
+        if ($params !== []) {
+            $params = $valideur->valider($params, Schemas::pagination());
+            $limit = $params['limit'] ?? $limit;
+            $offset = $params['offset'] ?? $offset;
+        }
+
+        return [$limit, $offset];
+    }
+
+    private static function valideur(): ValideurRequete
+    {
+        return self::$valideur ??= new ValideurRequete();
     }
 
     /** @return array<string, mixed> */
@@ -120,38 +171,6 @@ HTML;
             throw new EntreeInvalide('Corps JSON invalide');
         }
         return $donnees;
-    }
-
-    /** @param array<string, mixed> $corps */
-    private static function chaineRequise(array $corps, string $champ): string
-    {
-        if (!isset($corps[$champ]) || !is_string($corps[$champ]) || trim($corps[$champ]) === '') {
-            throw new EntreeInvalide("Champ « {$champ} » requis (chaîne non vide)");
-        }
-        return trim($corps[$champ]);
-    }
-
-    /** @param array<string, mixed> $corps */
-    private static function entierRequis(array $corps, string $champ): int
-    {
-        if (!isset($corps[$champ]) || !is_int($corps[$champ])) {
-            if (isset($corps[$champ]) && is_string($corps[$champ]) && ctype_digit($corps[$champ])) {
-                return (int) $corps[$champ];
-            }
-            throw new EntreeInvalide("Champ « {$champ} » requis (entier)");
-        }
-        return $corps[$champ];
-    }
-
-    /** @param array<string, mixed> $corps */
-    private static function dateRequise(array $corps, string $champ): \DateTimeImmutable
-    {
-        $valeur = self::chaineRequise($corps, $champ);
-        try {
-            return new \DateTimeImmutable($valeur);
-        } catch (\Exception) {
-            throw new EntreeInvalide("Champ « {$champ} » doit être une date-heure ISO-8601");
-        }
     }
 
     /** @param array<string, mixed> $payload */

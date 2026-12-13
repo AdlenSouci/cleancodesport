@@ -10,5 +10,9 @@ final class ParticipantDejaInscrit extends ErreurDomaine
             "Le participant {$idParticipant} est déjà inscrit au cours {$idCours}"
         );
     }
-    
+
+    public function code(): string
+    {
+        return 'participant-deja-inscrit';
+    }
 }
