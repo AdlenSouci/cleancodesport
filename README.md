@@ -5,7 +5,7 @@
 | Composant | Langage | Référent |
 |---|---|---|
 | auth-service | TypeScript | Enzo Carbonara |
-| sport-service | PHP 8.3 | Adlen Soucis |
+| sport-service | PHP 8.3 | Adlen Souci |
 | worker | C++ | Jade Hurpet |
 
 **Sujet n° 8 — Cours de sport.** Invariant : un cours ne dépasse pas sa capacité ;
