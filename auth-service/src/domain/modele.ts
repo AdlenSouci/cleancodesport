@@ -14,6 +14,19 @@ export class EmailDejaUtilise extends ErreurAuth {
   constructor() { super("Adresse e-mail déjà utilisée"); }
 }
 
+export class IdentifiantsInvalides extends ErreurAuth {
+    readonly code = "identifiants-invalides";
+    constructor() { super("E-mail ou mot de passe incorrect") }
+}
+
+export class RefreshTokenInvalide extends ErreurAuth {
+    readonly code = "refresh-token-invalide";
+    constructor() { super("Refresh token invalide") }
+}
+export class RefreshTokenReutilise extends ErreurAuth {
+    readonly code = "refresh-token-reutilise";
+    constructor() { super("Refresh token réutilisé") }
+}
 // Rôles à adapter au sujet (ex. "membre" | "organisateur").
 export type Role = "membre" | "admin";
 
@@ -31,4 +44,16 @@ export interface Utilisateur {
   readonly email: Email;
   readonly hashMotDePasse: string;
   readonly role: Role;
+}
+
+export interface RefreshToken {
+    readonly id: string;
+    readonly utilisateurId: string;
+    readonly famille: string;
+    readonly empreinte: string;
+    readonly expireLe: Date;
+    readonly utiliseLe: Date | null;
+    readonly revoqueLe: Date | null;
+
+
 }
