@@ -7,16 +7,16 @@ use App\Application\CoursRepository;
 use App\Application\CreerCours;
 use App\Application\InscrireParticipant;
 use App\Application\ListerCours;
-use App\Domain\Cours;
 use App\Infrastructure\Http\CreerApplicationHttp;
 use App\Infrastructure\Memoire\CoursRepositoryEnMemoire;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Slim\App;
 use Slim\Psr7\Factory\ServerRequestFactory;
+use Tests\Doublures\CoursRepositoryPlante;
 use Tests\Doublures\GenerateurIdentifiantPrevisible;
 
-final class MatriceErreursK9Test extends TestCase
+final class ErreursHttpTest extends TestCase
 {
     private const ALICE = '11111111-1111-4111-8111-111111111111';
     private const TYPE_BASE = 'https://exemple.fr/problemes/';
@@ -134,28 +134,5 @@ final class MatriceErreursK9Test extends TestCase
     private function json(ResponseInterface $reponse): array
     {
         return json_decode((string) $reponse->getBody(), true, 512, JSON_THROW_ON_ERROR);
-    }
-}
-
-final class CoursRepositoryPlante implements CoursRepository
-{
-    public function enregistrer(Cours $cours): void
-    {
-        throw new \RuntimeException('erreur interne simulee');
-    }
-
-    public function parIdentifiant(string $id): ?Cours
-    {
-        return null;
-    }
-
-    public function paginer(int $limit, int $offset): array
-    {
-        return [];
-    }
-
-    public function compter(): int
-    {
-        return 0;
     }
 }
