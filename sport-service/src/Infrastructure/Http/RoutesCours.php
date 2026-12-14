@@ -70,6 +70,7 @@ HTML;
                 $corps['intitule'],
                 $corps['places'],
                 new \DateTimeImmutable($corps['debut']),
+                $request->getAttribute('demandeur'),
             );
 
             return self::json(

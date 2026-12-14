@@ -17,8 +17,12 @@ final class CreerCours
         $this->generateurIdentifiant = $generateurIdentifiant;
     }
 
-    public function executer(string $intitule, int $places, \DateTimeImmutable $debut): Cours
+    public function executer(string $intitule, int $places, \DateTimeImmutable $debut, Demandeur $demandeur): Cours
     {
+        if ($demandeur->role !== 'admin') {
+            throw new NonAutorise('Réservé aux administrateurs');
+        }
+
         $capacite = new Capacite($places);
         $id = $this->generateurIdentifiant->nouveau();
         $cours = new Cours($id, $intitule, $capacite, $debut);
