@@ -1,0 +1,21 @@
+meta {
+  name: 3. Appel protégé au service métier
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{sportUrl}}/cours?limit=5
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("le sport-service accepte le jeton émis par l'auth-service (200)", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+}

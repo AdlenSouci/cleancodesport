@@ -1,0 +1,35 @@
+meta {
+  name: 6. Refresh token légitime de la même famille (refusé)
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{authUrl}}/auth/rafraichissement
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "refreshToken": "{{refreshToken2}}"
+  }
+}
+
+docs {
+  Le refresh token n° 2, obtenu légitimement à l'étape 4, appartient à la famille
+  révoquée à l'étape 5 : il ne fonctionne plus. L'utilisateur doit se reconnecter.
+}
+
+tests {
+  test("famille révoquée : le token légitime est refusé (401)", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+  test("de type refresh-token-invalide", function () {
+    expect(res.getBody().type).to.contain("refresh-token-invalide");
+  });
+}

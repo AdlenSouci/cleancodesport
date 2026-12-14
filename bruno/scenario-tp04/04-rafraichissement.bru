@@ -1,0 +1,34 @@
+meta {
+  name: 4. Rafraîchissement
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{authUrl}}/auth/rafraichissement
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "refreshToken": "{{refreshToken1}}"
+  }
+}
+
+script:post-response {
+  bru.setVar("refreshToken2", res.getBody().refreshToken);
+}
+
+tests {
+  test("nouvelle paire de jetons (200)", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("rotation : le refresh token a changé", function () {
+    expect(res.getBody().refreshToken).to.not.equal(bru.getVar("refreshToken1"));
+  });
+}

@@ -1,0 +1,36 @@
+meta {
+  name: 5. Réutilisation de l'ancien refresh token (refusée)
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{authUrl}}/auth/rafraichissement
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "refreshToken": "{{refreshToken1}}"
+  }
+}
+
+docs {
+  On rejoue le refresh token n° 1, déjà utilisé à l'étape 4 (vol ou rejeu).
+  Il est refusé, et toute sa famille est révoquée.
+}
+
+tests {
+  test("réutilisation détectée (401)", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+  test("au format Problem Details, de type refresh-token-reutilise", function () {
+    expect(res.getHeader("content-type")).to.contain("application/problem+json");
+    expect(res.getBody().type).to.contain("refresh-token-reutilise");
+  });
+}

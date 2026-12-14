@@ -1,0 +1,33 @@
+meta {
+  name: 1. Inscription
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{authUrl}}/auth/inscription
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "email": "{{email}}",
+    "motDePasse": "{{motDePasse}}"
+  }
+}
+
+script:pre-request {
+  // Un e-mail neuf à chaque exécution : le scénario se rejoue sans nettoyer la base
+  bru.setVar("email", `scenario-${Date.now()}@exemple.fr`);
+}
+
+tests {
+  test("le compte est créé (201)", function () {
+    expect(res.getStatus()).to.equal(201);
+  });
+}

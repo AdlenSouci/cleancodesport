@@ -1,0 +1,38 @@
+meta {
+  name: 2. Connexion
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{authUrl}}/auth/connexion
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "email": "{{email}}",
+    "motDePasse": "{{motDePasse}}"
+  }
+}
+
+script:post-response {
+  bru.setVar("accessToken", res.getBody().accessToken);
+  bru.setVar("refreshToken1", res.getBody().refreshToken);
+}
+
+tests {
+  test("connexion réussie (200)", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("un jeton d'accès Bearer de 15 minutes et un refresh token", function () {
+    expect(res.getBody().tokenType).to.equal("Bearer");
+    expect(res.getBody().expiresIn).to.equal(900);
+    expect(res.getBody().refreshToken).to.be.a("string");
+  });
+}
