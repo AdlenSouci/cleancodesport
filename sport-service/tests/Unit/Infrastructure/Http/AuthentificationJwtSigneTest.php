@@ -63,6 +63,52 @@ final class AuthentificationJwtSigneTest extends TestCase
         $this->assertSame('application/problem+json', $reponse->getHeaderLine('Content-Type'));
     }
 
+    public function test_jeton_expire_renvoie_401(): void
+    {
+        $jeton = $this->cles->jeton('user-1', 'membre', ['iat' => time() - 3600, 'exp' => time() - 60]);
+
+        $reponse = $this->app->handle(
+            $this->requetes->createServerRequest('GET', '/cours')->withHeader('Authorization', 'Bearer ' . $jeton)
+        );
+
+        $this->assertSame(401, $reponse->getStatusCode());
+        $this->assertSame('Bearer', $reponse->getHeaderLine('WWW-Authenticate'));
+    }
+
+    public function test_mauvaise_audience_renvoie_401(): void
+    {
+        $jeton = $this->cles->jeton('user-1', 'membre', ['aud' => 'un-autre-service']);
+
+        $reponse = $this->app->handle(
+            $this->requetes->createServerRequest('GET', '/cours')->withHeader('Authorization', 'Bearer ' . $jeton)
+        );
+
+        $this->assertSame(401, $reponse->getStatusCode());
+    }
+
+    public function test_jeton_signe_par_une_autre_cle_renvoie_401(): void
+    {
+        $autre = new ClesJwtDeTest(kid: $this->cles->kid);
+        $jeton = $autre->jeton('user-1', 'admin');
+
+        $reponse = $this->app->handle(
+            $this->requetes->createServerRequest('GET', '/cours')->withHeader('Authorization', 'Bearer ' . $jeton)
+        );
+
+        $this->assertSame(401, $reponse->getStatusCode());
+    }
+
+    public function test_jeton_annoncant_un_autre_algorithme_renvoie_401(): void
+    {
+        $jeton = $this->cles->jetonHs256AvecClePublique('user-1', 'admin');
+
+        $reponse = $this->app->handle(
+            $this->requetes->createServerRequest('GET', '/cours')->withHeader('Authorization', 'Bearer ' . $jeton)
+        );
+
+        $this->assertSame(401, $reponse->getStatusCode());
+    }
+
     public function test_admin_signe_peut_creer_un_cours(): void
     {
         $jeton = $this->cles->jeton('admin-1', 'admin');

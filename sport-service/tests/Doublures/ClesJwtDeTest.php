@@ -3,21 +3,24 @@ namespace Tests\Doublures;
 
 use Firebase\JWT\JWT;
 
-/** Paire RSA générée via OpenSSL + JWKS fichier local (sans auth-service). */
 final class ClesJwtDeTest
 {
     public readonly string $cheminJwks;
     public readonly string $issuer;
     public readonly string $audience;
+    public readonly string $kid;
 
     private string $privee;
+    private string $jwksJson;
 
     public function __construct(
         string $issuer = 'http://auth-test',
         string $audience = 'sport-service',
+        string $kid = 'test-key',
     ) {
         $this->issuer = $issuer;
         $this->audience = $audience;
+        $this->kid = $kid;
 
         $configOpenssl = [
             'private_key_bits' => 2048,
@@ -48,7 +51,7 @@ final class ClesJwtDeTest
         $jwks = [
             'keys' => [[
                 'kty' => 'RSA',
-                'kid' => 'test-key',
+                'kid' => $kid,
                 'use' => 'sig',
                 'alg' => 'RS256',
                 'n' => self::base64Url($details['rsa']['n']),
@@ -56,8 +59,28 @@ final class ClesJwtDeTest
             ]],
         ];
 
+        $this->jwksJson = json_encode($jwks, JSON_THROW_ON_ERROR);
         $this->cheminJwks = tempnam(sys_get_temp_dir(), 'jwks') . '.json';
-        file_put_contents($this->cheminJwks, json_encode($jwks, JSON_THROW_ON_ERROR));
+        file_put_contents($this->cheminJwks, $this->jwksJson);
+    }
+
+    public function publierJwksVers(string $chemin): void
+    {
+        file_put_contents($chemin, $this->jwksJson);
+    }
+
+    public function jetonHs256AvecClePublique(string $sub, string $role): string
+    {
+        $publique = openssl_pkey_get_details(openssl_pkey_get_private($this->privee))['key'];
+        $maintenant = time();
+
+        return JWT::encode(
+            ['sub' => $sub, 'role' => $role, 'iss' => $this->issuer, 'aud' => $this->audience,
+             'iat' => $maintenant, 'exp' => $maintenant + 3600],
+            $publique,
+            'HS256',
+            $this->kid,
+        );
     }
 
     /** @param array<string, mixed> $claimsExtra */
@@ -73,7 +96,7 @@ final class ClesJwtDeTest
             'exp' => $maintenant + 3600,
         ], $claimsExtra);
 
-        return JWT::encode($payload, $this->privee, 'RS256', 'test-key');
+        return JWT::encode($payload, $this->privee, 'RS256', $this->kid);
     }
 
     public function __destruct()
