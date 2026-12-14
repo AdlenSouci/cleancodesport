@@ -90,8 +90,14 @@ final class CreerApplicationHttp
         }
 
         $response->getBody()->write(json_encode($corps, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
-        return $response
+        $response = $response
             ->withStatus($status)
             ->withHeader('Content-Type', 'application/problem+json');
+
+        if ($status === 401) {
+            $response = $response->withHeader('WWW-Authenticate', 'Bearer');
+        }
+
+        return $response;
     }
 }
