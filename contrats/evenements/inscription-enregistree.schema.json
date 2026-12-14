@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cleancodesport.example/contrats/evenements/inscription-enregistree.schema.json",
+  "title": "InscriptionEnregistree",
+  "description": "Événement émis après l'enregistrement réussi d'une inscription à un cours.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "occurredAt",
+    "coursId",
+    "coursIntitule",
+    "participantId",
+    "statut"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "coursId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "coursIntitule": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "participantId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "statut": {
+      "type": "string",
+      "enum": [
+        "inscrit",
+        "en_liste_attente"
+      ]
+    }
+  }
+}
