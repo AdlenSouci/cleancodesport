@@ -7,3 +7,5 @@ node_modules/
 vendor/
 .phpunit.result.cache
 .phpunit.cache/
+sport-service/tests/Unit/Infrastructure/Http/MatriceErreursK9Test.php
+sport-service/_tmp_err.php
