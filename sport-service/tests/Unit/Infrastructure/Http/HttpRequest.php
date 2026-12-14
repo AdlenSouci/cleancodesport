@@ -1,5 +1,5 @@
 <?php
-namespace Tests\Unit\Infrastructure\Http;
+namespace Tests\Unit\Infrastructure\HttpRequest;
 
 use App\Application\ConsulterCours;
 use App\Application\ConsulterInscription;
