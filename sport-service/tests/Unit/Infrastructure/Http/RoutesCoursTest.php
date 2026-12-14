@@ -191,6 +191,39 @@ final class RoutesCoursTest extends TestCase
         $this->assertSame('application/problem+json', $reponse->getHeaderLine('Content-Type'));
     }
 
+    public function test_membre_ne_peut_pas_creer_un_cours_403(): void
+    {
+        $repository = new CoursRepositoryEnMemoire();
+        $membre = new class implements \App\Application\VerificateurJeton {
+            public function verifier(string $jeton): object
+            {
+                return (object) ['sub' => 'u1', 'role' => 'membre'];
+            }
+        };
+        $app = CreerApplicationHttp::creer(
+            new CreerCours($repository, new GenerateurIdentifiantPrevisible()),
+            new ListerCours($repository),
+            new ConsulterCours($repository),
+            new InscrireParticipant($repository),
+            new ConsulterInscription($repository),
+            $membre,
+        );
+
+        $requete = $this->requetes->createServerRequest('POST', '/cours')
+            ->withHeader('Authorization', 'Bearer jeton-test')
+            ->withHeader('Content-Type', 'application/json')
+            ->withParsedBody([
+                'intitule' => 'Yoga',
+                'places' => 10,
+                'debut' => '2026-12-01T10:00:00+01:00',
+            ]);
+
+        $reponse = $app->handle($requete);
+
+        $this->assertSame(403, $reponse->getStatusCode());
+        $this->assertSame('application/problem+json', $reponse->getHeaderLine('Content-Type'));
+    }
+
     /** @return array<string, mixed> */
     private function json(ResponseInterface $reponse): array
     {

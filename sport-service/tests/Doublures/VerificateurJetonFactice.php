@@ -10,7 +10,7 @@ final class VerificateurJetonFactice implements VerificateurJeton
     {
         return (object) [
             'sub' => 'participant-test',
-            'role' => 'membre',
+            'role' => 'admin',
         ];
     }
 }

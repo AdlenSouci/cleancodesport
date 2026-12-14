@@ -7,6 +7,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use App\Application\NonAutorise;
 
 final class AuthentificationJwt implements MiddlewareInterface
 {
@@ -24,8 +25,15 @@ final class AuthentificationJwt implements MiddlewareInterface
         if (!preg_match('/^Bearer\s+(\S+)/', $authorization, $m)) {
             throw new NonAuthentifie();
         }
-
+        $methode = $request->getMethod();
         $claims = $this->verificateur->verifier($m[1]);
+        $chemin = $request->getUri()->getPath();
+        $role = $claims->role ?? null;
+        
+        if ($methode === 'POST' && $chemin === '/cours' && $role !== 'admin') {
+            throw new NonAutorise('Réservé aux administrateurs');
+        }
+       
 
         return $handler->handle(
             $request

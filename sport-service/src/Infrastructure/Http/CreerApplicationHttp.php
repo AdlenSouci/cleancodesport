@@ -8,6 +8,7 @@ use App\Application\CoursIntrouvable;
 use App\Application\InscriptionIntrouvable;
 use App\Application\CreerCours;
 use App\Application\EntreeInvalide;
+use App\Application\NonAutorise;
 use App\Application\ErreurApplication;
 use App\Application\InscrireParticipant;
 use App\Application\ListerCours;
@@ -20,6 +21,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 use Slim\Factory\AppFactory;
 use Slim\Exception\HttpNotFoundException;
 use App\Application\NonAuthentifie;
+
 use Throwable;
 
 final class CreerApplicationHttp
@@ -70,7 +72,9 @@ final class CreerApplicationHttp
             $exception instanceof HttpNotFoundException => [404, 'introuvable', 'Ressource introuvable'],
             $exception instanceof ErreurDomaine => [400, 'erreur-domaine', $exception->getMessage()],
             $exception instanceof NonAuthentifie => [401, 'non-authentifie', $exception->getMessage()],
+            $exception instanceof NonAutorise => [403, 'non-autorise', $exception->getMessage()],
             $exception instanceof ErreurApplication => [400, 'erreur-application', $exception->getMessage()],
+            
             default => [500, 'erreur-interne', 'Erreur interne'],
         };
 
