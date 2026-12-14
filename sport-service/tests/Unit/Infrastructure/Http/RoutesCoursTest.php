@@ -188,6 +188,7 @@ final class RoutesCoursTest extends TestCase
         $reponse = $this->app->handle($requete);
 
         $this->assertSame(401, $reponse->getStatusCode());
+        $this->assertSame('Bearer', $reponse->getHeaderLine('WWW-Authenticate'));
         $this->assertSame('application/problem+json', $reponse->getHeaderLine('Content-Type'));
     }
 

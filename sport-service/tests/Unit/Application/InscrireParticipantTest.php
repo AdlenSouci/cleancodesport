@@ -3,6 +3,7 @@ namespace Tests\Unit\Application;
 
 use App\Application\CoursIntrouvable;
 use App\Application\CreerCours;
+use App\Application\Demandeur;
 use App\Application\InscrireParticipant;
 use App\Domain\ResultatInscription;
 use App\Infrastructure\Memoire\CoursRepositoryEnMemoire;
@@ -27,7 +28,7 @@ final class InscrireParticipantTest extends TestCase
     {
         $creerCours = new CreerCours($this->repository, new GenerateurIdentifiantPrevisible());
 
-        return $creerCours->executer('Yoga', $places, new \DateTimeImmutable('2026-12-01 10:00:00'))->id();
+        return $creerCours->executer('Yoga', $places, new \DateTimeImmutable('2026-12-01 10:00:00'), new Demandeur('test', 'admin'))->id();
     }
 
     public function test_un_participant_est_inscrit_et_l_inscription_est_enregistree(): void

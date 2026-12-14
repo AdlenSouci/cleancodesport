@@ -4,6 +4,7 @@ namespace Tests\Unit\Application;
 use App\Application\ConsulterInscription;
 use App\Application\CoursIntrouvable;
 use App\Application\CreerCours;
+use App\Application\Demandeur;
 use App\Application\InscriptionIntrouvable;
 use App\Application\InscrireParticipant;
 use App\Infrastructure\Memoire\CoursRepositoryEnMemoire;
@@ -25,7 +26,7 @@ final class ConsulterInscriptionTest extends TestCase
     private function unCoursAvec(int $places, string ...$participants): void
     {
         (new CreerCours($this->repository, new GenerateurIdentifiantPrevisible()))
-            ->executer('Yoga', $places, new \DateTimeImmutable('2026-12-01 10:00:00'));
+            ->executer('Yoga', $places, new \DateTimeImmutable('2026-12-01 10:00:00'), new Demandeur('test', 'admin'));
         $inscrire = new InscrireParticipant($this->repository);
         foreach ($participants as $participant) {
             $inscrire->executer('cours-1', $participant);

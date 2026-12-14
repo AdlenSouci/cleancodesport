@@ -2,6 +2,7 @@
 namespace Tests\Unit\Application;
 
 use App\Application\CreerCours;
+use App\Application\Demandeur;
 use App\Domain\CapaciteInvalide;
 use App\Infrastructure\Memoire\CoursRepositoryEnMemoire;
 use PHPUnit\Framework\TestCase;
@@ -20,7 +21,7 @@ final class CreerCoursTest extends TestCase
         $generateur = new GenerateurIdentifiantPrevisible();
         $creerCours = new CreerCours($repository, $generateur);
 
-        $cours = $creerCours->executer('Yoga', 10, $this->debut());
+        $cours = $creerCours->executer('Yoga', 10, $this->debut(), new Demandeur('test', 'admin'));
 
         $this->assertSame('cours-1', $cours->id());
         $enregistre = $repository->parIdentifiant('cours-1');
@@ -34,7 +35,7 @@ final class CreerCoursTest extends TestCase
         $creerCours = new CreerCours($repository, new GenerateurIdentifiantPrevisible());
 
         $this->expectException(CapaciteInvalide::class);
-        $creerCours->executer('Yoga', 0, $this->debut());
+        $creerCours->executer('Yoga', 0, $this->debut(), new Demandeur('test', 'admin'));
     }
 
     public function test_un_cours_refuse_n_est_pas_enregistre(): void
@@ -43,7 +44,7 @@ final class CreerCoursTest extends TestCase
         $creerCours = new CreerCours($repository, new GenerateurIdentifiantPrevisible());
 
         try {
-            $creerCours->executer('Yoga', 0, $this->debut());
+            $creerCours->executer('Yoga', 0, $this->debut(), new Demandeur('test', 'admin'));
             $this->fail('CapaciteInvalide aurait dû être levée');
         } catch (CapaciteInvalide) {
             // attendu
