@@ -15,6 +15,7 @@ use Slim\App;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Tests\Doublures\CoursRepositoryPlante;
 use Tests\Doublures\GenerateurIdentifiantPrevisible;
+use Tests\Doublures\VerificateurJetonFactice;
 
 final class MatriceErreursK9Test extends TestCase
 {
@@ -89,6 +90,7 @@ final class MatriceErreursK9Test extends TestCase
     {
         $app = $this->construireApp(new CoursRepositoryPlante());
         $requete = $this->requetes->createServerRequest('POST', '/cours')
+            ->withHeader('Authorization', 'Bearer jeton-test')
             ->withHeader('Content-Type', 'application/json')
             ->withParsedBody([
                 'intitule' => 'Yoga',
@@ -114,13 +116,15 @@ final class MatriceErreursK9Test extends TestCase
             new ConsulterCours($repository),
             new InscrireParticipant($repository),
             new ConsulterInscription($repository),
+            new VerificateurJetonFactice(),
         );
     }
 
     /** @param array<string, mixed>|null $corps */
     private function appeler(string $methode, string $chemin, ?array $corps = null): ResponseInterface
     {
-        $requete = $this->requetes->createServerRequest($methode, $chemin);
+        $requete = $this->requetes->createServerRequest($methode, $chemin)
+            ->withHeader('Authorization', 'Bearer jeton-test');
         if ($corps !== null) {
             $requete = $requete
                 ->withHeader('Content-Type', 'application/json')

@@ -6,7 +6,8 @@
     "php": ">=8.3",
     "slim/slim": "4.*",
     "slim/psr7": "^1.8",
-    "opis/json-schema": "^2.6"
+    "opis/json-schema": "^2.6",
+    "firebase/php-jwt": "^7.3"
   },
   "autoload": {
     "psr-4": {

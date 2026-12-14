@@ -48,11 +48,15 @@ services:
       DATABASE_URL: postgres://app:app@postgres:5432/sport
       AMQP_URL: amqp://guest:guest@rabbitmq:5672/
       REDIS_URL: redis://redis:6379
+      JWKS_URL: http://auth-service:3001/.well-known/jwks.json
+      JWT_ISSUER: http://auth-service:3001
+      JWT_AUDIENCE: sport-service
     ports: ["3000:3000"]
     depends_on:
       postgres: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
       redis: { condition: service_started }
+      auth-service: { condition: service_started }
 
 volumes:
   donnees-postgres:

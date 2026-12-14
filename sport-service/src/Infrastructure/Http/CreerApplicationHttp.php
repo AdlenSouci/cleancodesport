@@ -11,6 +11,7 @@ use App\Application\EntreeInvalide;
 use App\Application\ErreurApplication;
 use App\Application\InscrireParticipant;
 use App\Application\ListerCours;
+use App\Application\VerificateurJeton;
 use App\Domain\CapaciteInvalide;
 use App\Domain\ErreurDomaine;
 use App\Domain\ParticipantDejaInscrit;
@@ -18,6 +19,7 @@ use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Slim\Factory\AppFactory;
 use Slim\Exception\HttpNotFoundException;
+use App\Application\NonAuthentifie;
 use Throwable;
 
 final class CreerApplicationHttp
@@ -30,10 +32,12 @@ final class CreerApplicationHttp
         ConsulterCours $consulterCours,
         InscrireParticipant $inscrireParticipant,
         ConsulterInscription $consulterInscription,
+        VerificateurJeton $verificateurJeton,
     ): \Slim\App {
         $app = AppFactory::create();
         $app->addBodyParsingMiddleware();
         $app->addRoutingMiddleware();
+        $app->add(new AuthentificationJwt($verificateurJeton));
 
         RoutesCours::enregistrer($app, $creerCours, $listerCours, $consulterCours, $inscrireParticipant, $consulterInscription);
 
@@ -65,6 +69,7 @@ final class CreerApplicationHttp
             $exception instanceof InscriptionIntrouvable => [404, 'inscription-introuvable', $exception->getMessage()],
             $exception instanceof HttpNotFoundException => [404, 'introuvable', 'Ressource introuvable'],
             $exception instanceof ErreurDomaine => [400, 'erreur-domaine', $exception->getMessage()],
+            $exception instanceof NonAuthentifie => [401, 'non-authentifie', $exception->getMessage()],
             $exception instanceof ErreurApplication => [400, 'erreur-application', $exception->getMessage()],
             default => [500, 'erreur-interne', 'Erreur interne'],
         };

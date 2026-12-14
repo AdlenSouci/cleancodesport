@@ -13,6 +13,7 @@ use Psr\Http\Message\ResponseInterface;
 use Slim\App;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Tests\Doublures\GenerateurIdentifiantPrevisible;
+use Tests\Doublures\VerificateurJetonFactice;
 
 final class RoutesCoursTest extends TestCase
 {
@@ -28,6 +29,7 @@ final class RoutesCoursTest extends TestCase
             new ConsulterCours($repository),
             new InscrireParticipant($repository),
             new ConsulterInscription($repository),
+            new VerificateurJetonFactice(),
         );
         $this->requetes = new ServerRequestFactory();
     }
@@ -169,7 +171,8 @@ final class RoutesCoursTest extends TestCase
     /** @param array<string, mixed>|null $corps */
     private function appeler(string $methode, string $chemin, ?array $corps = null): ResponseInterface
     {
-        $requete = $this->requetes->createServerRequest($methode, $chemin);
+        $requete = $this->requetes->createServerRequest($methode, $chemin)
+            ->withHeader('Authorization', 'Bearer jeton-test');
         if ($corps !== null) {
             $requete = $requete
                 ->withHeader('Content-Type', 'application/json')
@@ -177,6 +180,15 @@ final class RoutesCoursTest extends TestCase
         }
 
         return $this->app->handle($requete);
+    }
+
+    public function test_sans_jeton_renvoie_401(): void
+    {
+        $requete = $this->requetes->createServerRequest('GET', '/cours');
+        $reponse = $this->app->handle($requete);
+
+        $this->assertSame(401, $reponse->getStatusCode());
+        $this->assertSame('application/problem+json', $reponse->getHeaderLine('Content-Type'));
     }
 
     /** @return array<string, mixed> */

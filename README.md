@@ -27,3 +27,13 @@ Un cours ne dépasse pas sa capacité. S'il n'y a plus de place, l'inscription v
 | Capacité < 1 | 422 | `POST /cours` |
 
 Les schémas refusent les champs inconnus (`additionalProperties: false`).
+
+## Captures Bruno (TP-04)
+
+Dossier `docs/captures/` :
+
+- `tp04-auth-inscription-201.png` — création de compte
+- `tp04-auth-connexion-200.png` — login + `accessToken`
+- `tp04-sport-cours-401.png` — `GET /cours` sans jeton
+- `tp04-sport-sante-200.png` — `GET /sante` sans jeton
+- `tp04-sport-cours-bearer-200.png` — `GET /cours` avec `Authorization: Bearer …`
