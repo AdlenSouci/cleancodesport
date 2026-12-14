@@ -7,7 +7,6 @@ import {
 } from "../../src/infrastructure/memoire/repositories-memoire";
 import { RolesParConfiguration } from "../../src/infrastructure/systeme/systeme";
 
-// --- Doublures : aucune vraie crypto, aucune horloge système ---
 const MAINTENANT = new Date("2026-12-14T10:00:00Z");
 const horloge = { maintenant: () => MAINTENANT };
 const hacheur = {

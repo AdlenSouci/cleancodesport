@@ -3,11 +3,14 @@ import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
-import type { Inscrire } from "../../application/cas-usage";
-import { EmailDejaUtilise, EmailInvalide, ErreurAuth } from "../../domain/modele";
+import type { JWK } from "jose";
+import type { Inscrire, SeConnecter } from "../../application/cas-usage";
+import { EmailDejaUtilise, EmailInvalide, ErreurAuth, IdentifiantsInvalides } from "../../domain/modele";
 
 export interface CasUsageAuth {
   inscrire: Inscrire;
+  seConnecter: SeConnecter;
+  jwks: () => Promise<{ keys: JWK[] }>;
 }
 
 const Identifiants = z.object({
@@ -15,10 +18,18 @@ const Identifiants = z.object({
   motDePasse: z.string().min(12).max(128),
 });
 
+const IdentifiantsConnexion = z.object({
+  email: z.string().trim().min(1).max(254),
+  motDePasse: z.string().min(1).max(128),
+});
+
+const DUREE_JETON_ACCES_SECONDES = 15 * 60;
+
 const TYPE_BASE = "https://exemple.fr/problemes/";
 const STATUTS = new Map<Function, number>([
   [EmailInvalide, 422],
   [EmailDejaUtilise, 409],
+  [IdentifiantsInvalides, 401],
 ]);
 const CONTRAT = fileURLToPath(new URL("../../../openapi.yaml", import.meta.url));
 
@@ -37,7 +48,6 @@ export async function construireApp(cas: CasUsageAuth): Promise<FastifyInstance>
   await app.register(swagger, { mode: "static", specification: { path: CONTRAT, baseDir: "" } });
   await app.register(swaggerUi, { routePrefix: "/docs" });
 
-  // Erreurs au format Problem Details (RFC 9457).
   app.setErrorHandler((erreur: Error & { statusCode?: number }, req, reply) => {
     const probleme =
       erreur instanceof EntreeInvalide
@@ -56,6 +66,13 @@ export async function construireApp(cas: CasUsageAuth): Promise<FastifyInstance>
     const u = await cas.inscrire.executer(valider(Identifiants, req.body));
     return reply.code(201).send({ id: u.id, email: u.email.valeur, role: u.role });
   });
+
+  app.post("/auth/connexion", async (req) => {
+    const { accessToken, refreshToken } = await cas.seConnecter.executer(valider(IdentifiantsConnexion, req.body));
+    return { accessToken, tokenType: "Bearer", expiresIn: DUREE_JETON_ACCES_SECONDES, refreshToken };
+  });
+
+  app.get("/.well-known/jwks.json", async () => cas.jwks());
 
   return app;
 }

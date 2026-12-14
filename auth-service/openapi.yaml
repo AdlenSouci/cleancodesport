@@ -2,7 +2,10 @@ openapi: 3.1.0
 info:
   title: Service d'authentification
   version: 0.1.0
-  description: Inscription. Connexion, jetons et refresh tokens à ajouter.
+  description: |
+    Inscription, connexion et publication de la clé publique (JWKS).
+    Le jeton d'accès est un JWT RS256 de 15 minutes (claims sub, iss, aud, iat, exp, role ;
+    en-tête kid). Le refresh token est une valeur opaque, stockée en base sous forme d'empreinte.
   license:
     name: MIT
     identifier: MIT
@@ -33,6 +36,41 @@ paths:
         "400": { $ref: "#/components/responses/Probleme" }
         "409": { $ref: "#/components/responses/Probleme" }
         "422": { $ref: "#/components/responses/Probleme" }
+  /auth/connexion:
+    post:
+      tags: [auth]
+      operationId: seConnecter
+      summary: Se connecter et obtenir un jeton d'accès et un refresh token
+      description: |
+        Un e-mail inconnu et un mauvais mot de passe donnent la même réponse 401,
+        pour ne pas révéler quels comptes existent.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IdentifiantsConnexion" }
+      responses:
+        "200":
+          description: Connexion réussie
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Jetons" }
+        "400": { $ref: "#/components/responses/Probleme" }
+        "401": { $ref: "#/components/responses/Probleme" }
+  /.well-known/jwks.json:
+    get:
+      tags: [auth]
+      operationId: jwks
+      summary: Clé publique de signature des jetons (JWKS)
+      security: []
+      responses:
+        "200":
+          description: Jeu de clés publiques
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Jwks" }
+        "404": { $ref: "#/components/responses/Probleme" }
 components:
   responses:
     Probleme:
@@ -47,6 +85,36 @@ components:
       properties:
         email: { type: string, format: email }
         motDePasse: { type: string, minLength: 12, maxLength: 128 }
+    IdentifiantsConnexion:
+      type: object
+      required: [email, motDePasse]
+      properties:
+        email: { type: string, minLength: 1, maxLength: 254 }
+        motDePasse: { type: string, minLength: 1, maxLength: 128 }
+    Jetons:
+      type: object
+      required: [accessToken, tokenType, expiresIn, refreshToken]
+      properties:
+        accessToken: { type: string, description: JWT RS256 }
+        tokenType: { type: string, const: Bearer }
+        expiresIn: { type: integer, description: "Durée de vie du jeton d'accès en secondes" }
+        refreshToken: { type: string, description: "Jeton opaque, à usage unique" }
+    Jwks:
+      type: object
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          items:
+            type: object
+            required: [kty, kid, alg, use, n, e]
+            properties:
+              kty: { type: string, const: RSA }
+              kid: { type: string }
+              alg: { type: string, const: RS256 }
+              use: { type: string, const: sig }
+              n: { type: string }
+              e: { type: string }
     Utilisateur:
       type: object
       required: [id, email, role]

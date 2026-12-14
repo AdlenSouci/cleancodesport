@@ -33,6 +33,9 @@ services:
     environment:
       DATABASE_URL: postgres://app:app@postgres:5432/auth
       ROLES_ADMIN: admin@exemple.fr
+      # Contrat JWT partagé avec le service métier (README, « Contrat d'intégration »)
+      JWT_ISSUER: http://auth-service:3001
+      JWT_AUDIENCE: sport-service
     ports: ["3001:3001"]
     depends_on:
       postgres: { condition: service_healthy }
