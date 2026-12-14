@@ -16,7 +16,7 @@ use Slim\Psr7\Factory\ServerRequestFactory;
 use Tests\Doublures\CoursRepositoryPlante;
 use Tests\Doublures\GenerateurIdentifiantPrevisible;
 
-final class ErreursHttpTest extends TestCase
+final class MatriceErreursK9Test extends TestCase
 {
     private const ALICE = '11111111-1111-4111-8111-111111111111';
     private const TYPE_BASE = 'https://exemple.fr/problemes/';
