@@ -58,6 +58,45 @@ paths:
               schema: { $ref: "#/components/schemas/Jetons" }
         "400": { $ref: "#/components/responses/Probleme" }
         "401": { $ref: "#/components/responses/Probleme" }
+  /auth/rafraichissement:
+    post:
+      tags: [auth]
+      operationId: rafraichir
+      summary: Échanger un refresh token contre une nouvelle paire de jetons
+      description: |
+        Rotation : le refresh token présenté ne sert qu'une fois ; un nouveau est délivré
+        dans la même famille. Un refresh token déjà utilisé qui revient révoque toute
+        sa famille (réutilisation détectée).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CorpsRefreshToken" }
+      responses:
+        "200":
+          description: Nouvelle paire de jetons
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Jetons" }
+        "400": { $ref: "#/components/responses/Probleme" }
+        "401": { $ref: "#/components/responses/Probleme" }
+  /auth/deconnexion:
+    post:
+      tags: [auth]
+      operationId: seDeconnecter
+      summary: Se déconnecter (révoque la famille du refresh token présenté)
+      description: Répond 204 même pour un refresh token inconnu, pour ne rien révéler.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CorpsRefreshToken" }
+      responses:
+        "204":
+          description: Session révoquée
+        "400": { $ref: "#/components/responses/Probleme" }
   /.well-known/jwks.json:
     get:
       tags: [auth]
@@ -99,6 +138,11 @@ components:
         tokenType: { type: string, const: Bearer }
         expiresIn: { type: integer, description: "Durée de vie du jeton d'accès en secondes" }
         refreshToken: { type: string, description: "Jeton opaque, à usage unique" }
+    CorpsRefreshToken:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string, minLength: 1, maxLength: 512 }
     Jwks:
       type: object
       required: [keys]

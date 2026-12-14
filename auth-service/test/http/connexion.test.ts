@@ -1,38 +1,14 @@
 import { createLocalJWKSet, jwtVerify } from "jose";
 import { beforeEach, describe, expect, it } from "vitest";
-import { Inscrire, SeConnecter } from "../../src/application/cas-usage";
-import { HacheurArgon2 } from "../../src/infrastructure/crypto/argon2";
-import { FabriqueJetonOpaqueAleatoire } from "../../src/infrastructure/crypto/jeton-opaque";
-import { EmetteurJwtJose } from "../../src/infrastructure/crypto/jwt";
-import { construireApp } from "../../src/infrastructure/http/app";
-import {
-  RefreshTokenRepositoryMemoire,
-  UtilisateurRepositoryMemoire,
-} from "../../src/infrastructure/memoire/repositories-memoire";
-import { GenerateurUuid, HorlogeSysteme, RolesParConfiguration } from "../../src/infrastructure/systeme/systeme";
+import { appDeTest, AUDIENCE, ISSUER } from "./app-de-test";
 
-const ISSUER = "http://auth-service:3001";
-const AUDIENCE = "sport-service";
 const IDENTIFIANTS = { email: "ada@exemple.fr", motDePasse: "correct horse battery" };
 
 describe("Connexion et JWKS", () => {
-  let app: Awaited<ReturnType<typeof construireApp>>;
+  let app: Awaited<ReturnType<typeof appDeTest>>;
 
   beforeEach(async () => {
-    const utilisateurs = new UtilisateurRepositoryMemoire();
-    const hacheur = new HacheurArgon2();
-    const ids = new GenerateurUuid();
-    const horloge = new HorlogeSysteme();
-    const emetteur = await EmetteurJwtJose.creer({ issuer: ISSUER, audience: AUDIENCE, horloge });
-
-    app = await construireApp({
-      inscrire: new Inscrire(utilisateurs, hacheur, ids, new RolesParConfiguration()),
-      seConnecter: new SeConnecter(
-        utilisateurs, hacheur, emetteur, new FabriqueJetonOpaqueAleatoire(),
-        new RefreshTokenRepositoryMemoire(), ids, horloge,
-      ),
-      jwks: () => emetteur.jwks(),
-    });
+    app = await appDeTest();
     await app.inject({ method: "POST", url: "/auth/inscription", payload: IDENTIFIANTS });
   });
 

@@ -4,14 +4,27 @@ import swaggerUi from "@fastify/swagger-ui";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import type { JWK } from "jose";
-import type { Inscrire, SeConnecter } from "../../application/cas-usage";
-import { EmailDejaUtilise, EmailInvalide, ErreurAuth, IdentifiantsInvalides } from "../../domain/modele";
+import type { Inscrire, Jetons, Rafraichir, SeConnecter, SeDeconnecter } from "../../application/cas-usage";
+import {
+  EmailDejaUtilise,
+  EmailInvalide,
+  ErreurAuth,
+  IdentifiantsInvalides,
+  RefreshTokenInvalide,
+  RefreshTokenReutilise,
+} from "../../domain/modele";
 
 export interface CasUsageAuth {
   inscrire: Inscrire;
   seConnecter: SeConnecter;
+  rafraichir: Rafraichir;
+  seDeconnecter: SeDeconnecter;
   jwks: () => Promise<{ keys: JWK[] }>;
 }
+
+const CorpsRefreshToken = z.object({
+  refreshToken: z.string().min(1).max(512),
+});
 
 const Identifiants = z.object({
   email: z.string().trim().min(3).max(254),
@@ -30,7 +43,12 @@ const STATUTS = new Map<Function, number>([
   [EmailInvalide, 422],
   [EmailDejaUtilise, 409],
   [IdentifiantsInvalides, 401],
+  [RefreshTokenInvalide, 401],
+  [RefreshTokenReutilise, 401],
 ]);
+
+const representerJetons = ({ accessToken, refreshToken }: Jetons) =>
+  ({ accessToken, tokenType: "Bearer", expiresIn: DUREE_JETON_ACCES_SECONDES, refreshToken });
 const CONTRAT = fileURLToPath(new URL("../../../openapi.yaml", import.meta.url));
 
 class EntreeInvalide extends Error {
@@ -67,9 +85,18 @@ export async function construireApp(cas: CasUsageAuth): Promise<FastifyInstance>
     return reply.code(201).send({ id: u.id, email: u.email.valeur, role: u.role });
   });
 
-  app.post("/auth/connexion", async (req) => {
-    const { accessToken, refreshToken } = await cas.seConnecter.executer(valider(IdentifiantsConnexion, req.body));
-    return { accessToken, tokenType: "Bearer", expiresIn: DUREE_JETON_ACCES_SECONDES, refreshToken };
+  app.post("/auth/connexion", async (req) =>
+    representerJetons(await cas.seConnecter.executer(valider(IdentifiantsConnexion, req.body))));
+
+  app.post("/auth/rafraichissement", async (req) => {
+    const { refreshToken } = valider(CorpsRefreshToken, req.body);
+    return representerJetons(await cas.rafraichir.executer(refreshToken));
+  });
+
+  app.post("/auth/deconnexion", async (req, reply) => {
+    const { refreshToken } = valider(CorpsRefreshToken, req.body);
+    await cas.seDeconnecter.executer(refreshToken);
+    return reply.code(204).send();
   });
 
   app.get("/.well-known/jwks.json", async () => cas.jwks());

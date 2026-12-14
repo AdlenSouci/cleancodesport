@@ -1,5 +1,5 @@
 import pg from "pg";
-import { Inscrire, SeConnecter } from "./application/cas-usage";
+import { Inscrire, Rafraichir, SeConnecter, SeDeconnecter } from "./application/cas-usage";
 import { HacheurArgon2 } from "./infrastructure/crypto/argon2";
 import { FabriqueJetonOpaqueAleatoire } from "./infrastructure/crypto/jeton-opaque";
 import { EmetteurJwtJose } from "./infrastructure/crypto/jwt";
@@ -17,6 +17,7 @@ const refreshTokens = new RefreshTokenRepositoryPostgres(pool);
 const hacheur = new HacheurArgon2();
 const ids = new GenerateurUuid();
 const horloge = new HorlogeSysteme();
+const fabrique = new FabriqueJetonOpaqueAleatoire();
 
 const emetteur = await EmetteurJwtJose.creer({
   issuer: process.env.JWT_ISSUER ?? "http://auth-service:3001",
@@ -26,7 +27,9 @@ const emetteur = await EmetteurJwtJose.creer({
 
 const app = await construireApp({
   inscrire: new Inscrire(utilisateurs, hacheur, ids, new RolesParConfiguration(process.env.ROLES_ADMIN)),
-  seConnecter: new SeConnecter(utilisateurs, hacheur, emetteur, new FabriqueJetonOpaqueAleatoire(), refreshTokens, ids, horloge),
+  seConnecter: new SeConnecter(utilisateurs, hacheur, emetteur, fabrique, refreshTokens, ids, horloge),
+  rafraichir: new Rafraichir(utilisateurs, emetteur, fabrique, refreshTokens, ids, horloge),
+  seDeconnecter: new SeDeconnecter(fabrique, refreshTokens, horloge),
   jwks: () => emetteur.jwks(),
 });
 
