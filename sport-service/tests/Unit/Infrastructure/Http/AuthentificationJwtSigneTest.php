@@ -9,6 +9,7 @@ use App\Application\ListerCours;
 use App\Infrastructure\Http\CreerApplicationHttp;
 use App\Infrastructure\Http\VerificateurJetonJwks;
 use App\Infrastructure\Memoire\CoursRepositoryEnMemoire;
+use App\Infrastructure\Memoire\PublieurInscriptionEnregistreeEnMemoire;
 use PHPUnit\Framework\TestCase;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Tests\Doublures\ClesJwtDeTest;
@@ -24,16 +25,17 @@ final class AuthentificationJwtSigneTest extends TestCase
     {
         $this->cles = new ClesJwtDeTest();
         $repository = new CoursRepositoryEnMemoire();
+        $generateur = new GenerateurIdentifiantPrevisible();
         $verificateur = new VerificateurJetonJwks(
             $this->cles->cheminJwks,
             $this->cles->issuer,
             $this->cles->audience,
         );
         $this->app = CreerApplicationHttp::creer(
-            new CreerCours($repository, new GenerateurIdentifiantPrevisible()),
+            new CreerCours($repository, $generateur),
             new ListerCours($repository),
             new ConsulterCours($repository),
-            new InscrireParticipant($repository),
+            new InscrireParticipant($repository, $generateur, new PublieurInscriptionEnregistreeEnMemoire()),
             new ConsulterInscription($repository),
             $verificateur,
         );

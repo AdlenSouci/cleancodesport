@@ -8,6 +8,7 @@ use App\Application\Demandeur;
 use App\Application\InscriptionIntrouvable;
 use App\Application\InscrireParticipant;
 use App\Infrastructure\Memoire\CoursRepositoryEnMemoire;
+use App\Infrastructure\Memoire\PublieurInscriptionEnregistreeEnMemoire;
 use PHPUnit\Framework\TestCase;
 use Tests\Doublures\GenerateurIdentifiantPrevisible;
 
@@ -25,9 +26,14 @@ final class ConsulterInscriptionTest extends TestCase
     // Un cours de $places places ("cours-1") où les participants donnés sont inscrits dans l'ordre
     private function unCoursAvec(int $places, string ...$participants): void
     {
-        (new CreerCours($this->repository, new GenerateurIdentifiantPrevisible()))
+        $generateur = new GenerateurIdentifiantPrevisible();
+        (new CreerCours($this->repository, $generateur))
             ->executer('Yoga', $places, new \DateTimeImmutable('2026-12-01 10:00:00'), new Demandeur('test', 'admin'));
-        $inscrire = new InscrireParticipant($this->repository);
+        $inscrire = new InscrireParticipant(
+            $this->repository,
+            $generateur,
+            new PublieurInscriptionEnregistreeEnMemoire(),
+        );
         foreach ($participants as $participant) {
             $inscrire->executer('cours-1', $participant);
         }

@@ -11,6 +11,7 @@ use App\Application\ListerCours;
 use App\Infrastructure\Http\CreerApplicationHttp;
 use App\Infrastructure\Http\VerificateurJetonJwks;
 use App\Infrastructure\Postgres\CoursRepositoryPostgres;
+use App\Infrastructure\Memoire\PublieurInscriptionEnregistreeEnMemoire;
 use App\Infrastructure\Uuid\GenerateurUuid;
 
 $databaseUrl = getenv('DATABASE_URL') ?: 'postgres://app:app@localhost:5433/sport';
@@ -33,11 +34,12 @@ $pdo = new PDO(
 
 $repository = new CoursRepositoryPostgres($pdo); // ← avant c'était EnMemoire
 $generateur = new GenerateurUuid();
+$publieurInscription = new PublieurInscriptionEnregistreeEnMemoire();
 
 $creerCours = new CreerCours($repository, $generateur);
 $listerCours = new ListerCours($repository);
 $consulterCours = new ConsulterCours($repository);
-$inscrireParticipant = new InscrireParticipant($repository);
+$inscrireParticipant = new InscrireParticipant($repository, $generateur, $publieurInscription);
 $consulterInscription = new ConsulterInscription($repository);
 
 $verificateur = new VerificateurJetonJwks(

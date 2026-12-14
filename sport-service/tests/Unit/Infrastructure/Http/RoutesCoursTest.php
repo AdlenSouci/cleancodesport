@@ -8,6 +8,7 @@ use App\Application\InscrireParticipant;
 use App\Application\ListerCours;
 use App\Infrastructure\Http\CreerApplicationHttp;
 use App\Infrastructure\Memoire\CoursRepositoryEnMemoire;
+use App\Infrastructure\Memoire\PublieurInscriptionEnregistreeEnMemoire;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Slim\App;
@@ -23,11 +24,12 @@ final class RoutesCoursTest extends TestCase
     protected function setUp(): void
     {
         $repository = new CoursRepositoryEnMemoire();
+        $generateur = new GenerateurIdentifiantPrevisible();
         $this->app = CreerApplicationHttp::creer(
-            new CreerCours($repository, new GenerateurIdentifiantPrevisible()),
+            new CreerCours($repository, $generateur),
             new ListerCours($repository),
             new ConsulterCours($repository),
-            new InscrireParticipant($repository),
+            new InscrireParticipant($repository, $generateur, new PublieurInscriptionEnregistreeEnMemoire()),
             new ConsulterInscription($repository),
             new VerificateurJetonFactice(),
         );
@@ -201,11 +203,12 @@ final class RoutesCoursTest extends TestCase
                 return (object) ['sub' => 'u1', 'role' => 'membre'];
             }
         };
+        $generateur = new GenerateurIdentifiantPrevisible();
         $app = CreerApplicationHttp::creer(
-            new CreerCours($repository, new GenerateurIdentifiantPrevisible()),
+            new CreerCours($repository, $generateur),
             new ListerCours($repository),
             new ConsulterCours($repository),
-            new InscrireParticipant($repository),
+            new InscrireParticipant($repository, $generateur, new PublieurInscriptionEnregistreeEnMemoire()),
             new ConsulterInscription($repository),
             $membre,
         );
