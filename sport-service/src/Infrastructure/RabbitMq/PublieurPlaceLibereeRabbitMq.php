@@ -1,16 +1,16 @@
 <?php
 namespace App\Infrastructure\RabbitMq;
 
-use App\Application\InscriptionEnregistree;
-use App\Application\PublierInscriptionEnregistree;
+use App\Application\PlaceLiberee;
+use App\Application\PublierPlaceLiberee;
 use PhpAmqpLib\Channel\AMQPChannel;
 use PhpAmqpLib\Message\AMQPMessage;
 use PhpAmqpLib\Wire\AMQPTable;
 
-final class PublieurInscriptionEnregistreeRabbitMq implements PublierInscriptionEnregistree
+final class PublieurPlaceLibereeRabbitMq implements PublierPlaceLiberee
 {
     private const EXCHANGE = 'sport.evenements';
-    private const CLE_ROUTAGE = 'sport.inscription.enregistree';
+    private const CLE_ROUTAGE = 'sport.place.liberee';
 
     private bool $confirmee = false;
     private bool $refusee = false;
@@ -37,7 +37,7 @@ final class PublieurInscriptionEnregistreeRabbitMq implements PublierInscription
         });
     }
 
-    public function publier(InscriptionEnregistree $evenement): void
+    public function publier(PlaceLiberee $evenement): void
     {
         $this->confirmee = false;
         $this->refusee = false;

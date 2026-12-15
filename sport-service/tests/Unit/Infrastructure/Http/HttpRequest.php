@@ -9,7 +9,6 @@ use App\Application\InscrireParticipant;
 use App\Application\ListerCours;
 use App\Infrastructure\Http\CreerApplicationHttp;
 use App\Infrastructure\Memoire\CoursRepositoryEnMemoire;
-use App\Infrastructure\Memoire\PublieurInscriptionEnregistreeEnMemoire;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Slim\App;
@@ -115,7 +114,7 @@ final class MatriceErreursK9Test extends TestCase
             new CreerCours($repository, $gen),
             new ListerCours($repository),
             new ConsulterCours($repository),
-            new InscrireParticipant($repository, $gen, new PublieurInscriptionEnregistreeEnMemoire()),
+            new InscrireParticipant($repository),
             new ConsulterInscription($repository),
             new VerificateurJetonFactice(),
         );

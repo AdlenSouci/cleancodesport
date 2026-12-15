@@ -1,19 +1,19 @@
 <?php
 namespace App\Application;
 
-final readonly class InscriptionEnregistree implements \JsonSerializable
+final readonly class PlaceLiberee implements \JsonSerializable
 {
     public function __construct(
         public string $eventId,
         public \DateTimeImmutable $occurredAt,
         public string $coursId,
         public string $coursIntitule,
-        public string $participantId,
-        public string $statut,
+        public string $participantLibereId,
+        public ?string $premierEnAttenteId,
     ) {
     }
 
-    /** @return array<string, string> */
+    /** @return array<string, string|null> */
     public function jsonSerialize(): array
     {
         return [
@@ -21,8 +21,8 @@ final readonly class InscriptionEnregistree implements \JsonSerializable
             'occurredAt' => $this->occurredAt->format(\DateTimeInterface::ATOM),
             'coursId' => $this->coursId,
             'coursIntitule' => $this->coursIntitule,
-            'participantId' => $this->participantId,
-            'statut' => $this->statut,
+            'participantLibereId' => $this->participantLibereId,
+            'premierEnAttenteId' => $this->premierEnAttenteId,
         ];
     }
 }

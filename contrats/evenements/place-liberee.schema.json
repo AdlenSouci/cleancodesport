@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://cleancodesport.example/contrats/evenements/inscription-enregistree.schema.json",
-  "title": "InscriptionEnregistree",
-  "description": "Événement émis après l'enregistrement réussi d'une inscription à un cours.",
+  "$id": "https://cleancodesport.example/contrats/evenements/place-liberee.schema.json",
+  "title": "PlaceLiberee",
+  "description": "Événement émis après la désinscription d'un participant qui occupait une place dans un cours.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -10,8 +10,8 @@
     "occurredAt",
     "coursId",
     "coursIntitule",
-    "participantId",
-    "statut"
+    "participantLibereId",
+    "premierEnAttenteId"
   ],
   "properties": {
     "eventId": {
@@ -31,16 +31,13 @@
       "minLength": 1,
       "maxLength": 200
     },
-    "participantId": {
+    "participantLibereId": {
       "type": "string",
       "format": "uuid"
     },
-    "statut": {
-      "type": "string",
-      "enum": [
-        "inscrit",
-        "en_liste_attente"
-      ]
+    "premierEnAttenteId": {
+      "type": ["string", "null"],
+      "format": "uuid"
     }
   }
 }

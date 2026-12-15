@@ -5,6 +5,7 @@ use App\Application\ConflitDeVersion;
 use App\Application\ConsulterCours;
 use App\Application\ConsulterInscription;
 use App\Application\CoursIntrouvable;
+use App\Application\DesinscrireParticipant;
 use App\Application\InscriptionIntrouvable;
 use App\Application\CreerCours;
 use App\Application\EntreeInvalide;
@@ -35,13 +36,22 @@ final class CreerApplicationHttp
         InscrireParticipant $inscrireParticipant,
         ConsulterInscription $consulterInscription,
         VerificateurJeton $verificateurJeton,
+        ?DesinscrireParticipant $desinscrireParticipant = null,
     ): \Slim\App {
         $app = AppFactory::create();
         $app->addBodyParsingMiddleware();
         $app->addRoutingMiddleware();
         $app->add(new AuthentificationJwt($verificateurJeton));
 
-        RoutesCours::enregistrer($app, $creerCours, $listerCours, $consulterCours, $inscrireParticipant, $consulterInscription);
+        RoutesCours::enregistrer(
+            $app,
+            $creerCours,
+            $listerCours,
+            $consulterCours,
+            $inscrireParticipant,
+            $consulterInscription,
+            $desinscrireParticipant,
+        );
 
         $errorMiddleware = $app->addErrorMiddleware(false, true, true);
         $errorMiddleware->setDefaultErrorHandler(

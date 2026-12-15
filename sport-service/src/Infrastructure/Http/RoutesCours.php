@@ -4,9 +4,12 @@ namespace App\Infrastructure\Http;
 use App\Application\ConsulterCours;
 use App\Application\ConsulterInscription;
 use App\Application\CreerCours;
+use App\Application\Demandeur;
+use App\Application\DesinscrireParticipant;
 use App\Application\EntreeInvalide;
 use App\Application\InscrireParticipant;
 use App\Application\ListerCours;
+use App\Application\NonAutorise;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Slim\App;
@@ -22,6 +25,7 @@ final class RoutesCours
         ConsulterCours $consulterCours,
         InscrireParticipant $inscrireParticipant,
         ConsulterInscription $consulterInscription,
+        ?DesinscrireParticipant $desinscrireParticipant = null,
     ): void {
         $valideur = self::valideur();
 
@@ -115,6 +119,27 @@ HTML;
             $cours = $consulterInscription->executer($ids['coursId'], $ids['participantId']);
             return self::json($response, CoursJson::depuisInscription($cours, $ids['participantId']));
         });
+
+        if ($desinscrireParticipant !== null) {
+            $app->delete('/cours/{coursId}/inscriptions/{participantId}', function (Request $request, Response $response, array $args) use ($desinscrireParticipant, $valideur): Response {
+                $ids = $valideur->valider(
+                    [
+                        'coursId' => (string) $args['coursId'],
+                        'participantId' => (string) $args['participantId'],
+                    ],
+                    Schemas::identifiantsInscription(),
+                );
+                $demandeur = $request->getAttribute('demandeur');
+                if (!$demandeur instanceof Demandeur
+                    || ($demandeur->id !== $ids['participantId'] && $demandeur->role !== 'admin')) {
+                    throw new NonAutorise();
+                }
+
+                $desinscrireParticipant->executer($ids['coursId'], $ids['participantId']);
+
+                return $response->withStatus(204);
+            });
+        }
     }
 
     /** @return array{0: int, 1: int} */

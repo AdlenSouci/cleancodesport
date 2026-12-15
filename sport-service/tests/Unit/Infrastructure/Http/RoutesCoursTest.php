@@ -4,11 +4,13 @@ namespace Tests\Unit\Infrastructure\Http;
 use App\Application\ConsulterCours;
 use App\Application\ConsulterInscription;
 use App\Application\CreerCours;
+use App\Application\DesinscrireParticipant;
 use App\Application\InscrireParticipant;
+use App\Application\VerificateurJeton;
 use App\Application\ListerCours;
 use App\Infrastructure\Http\CreerApplicationHttp;
 use App\Infrastructure\Memoire\CoursRepositoryEnMemoire;
-use App\Infrastructure\Memoire\PublieurInscriptionEnregistreeEnMemoire;
+use App\Infrastructure\Memoire\PublieurPlaceLibereeEnMemoire;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Slim\App;
@@ -20,18 +22,21 @@ final class RoutesCoursTest extends TestCase
 {
     private App $app;
     private ServerRequestFactory $requetes;
+    private PublieurPlaceLibereeEnMemoire $publieurPlaceLiberee;
 
     protected function setUp(): void
     {
         $repository = new CoursRepositoryEnMemoire();
         $generateur = new GenerateurIdentifiantPrevisible();
+        $this->publieurPlaceLiberee = new PublieurPlaceLibereeEnMemoire();
         $this->app = CreerApplicationHttp::creer(
             new CreerCours($repository, $generateur),
             new ListerCours($repository),
             new ConsulterCours($repository),
-            new InscrireParticipant($repository, $generateur, new PublieurInscriptionEnregistreeEnMemoire()),
+            new InscrireParticipant($repository),
             new ConsulterInscription($repository),
             new VerificateurJetonFactice(),
+            new DesinscrireParticipant($repository, $generateur, $this->publieurPlaceLiberee),
         );
         $this->requetes = new ServerRequestFactory();
     }
@@ -170,6 +175,105 @@ final class RoutesCoursTest extends TestCase
         $this->assertSame('application/problem+json', $reponse->getHeaderLine('Content-Type'));
     }
 
+    public function test_delete_inscription_libere_la_place_et_publie_le_premier_de_la_liste(): void
+    {
+        $this->unCoursDe(1);
+        $this->appeler('POST', '/cours/cours-1/inscriptions', ['participantId' => self::ALICE]);
+        $this->appeler('POST', '/cours/cours-1/inscriptions', ['participantId' => self::BOB]);
+
+        $reponse = $this->appeler('DELETE', '/cours/cours-1/inscriptions/' . self::ALICE);
+
+        self::assertSame(204, $reponse->getStatusCode());
+        self::assertSame('', (string) $reponse->getBody());
+        $evenements = $this->publieurPlaceLiberee->evenementsPublies();
+        self::assertCount(1, $evenements);
+        self::assertSame(self::ALICE, $evenements[0]->participantLibereId);
+        self::assertSame(self::BOB, $evenements[0]->premierEnAttenteId);
+    }
+
+    public function test_un_membre_peut_annuler_sa_propre_inscription(): void
+    {
+        $repository = new CoursRepositoryEnMemoire();
+        $generateur = new GenerateurIdentifiantPrevisible();
+        $publieur = new PublieurPlaceLibereeEnMemoire();
+        $cours = new \App\Domain\Cours(
+            'cours-1',
+            'Yoga',
+            new \App\Domain\Capacite(1),
+            new \DateTimeImmutable('2026-12-01T10:00:00+00:00'),
+        );
+        $cours->inscrire(self::ALICE);
+        $repository->enregistrer($cours);
+        $membre = new class(self::ALICE) implements VerificateurJeton {
+            public function __construct(private string $id)
+            {
+            }
+
+            public function verifier(string $jeton): object
+            {
+                return (object) ['sub' => $this->id, 'role' => 'membre'];
+            }
+        };
+        $app = CreerApplicationHttp::creer(
+            new CreerCours($repository, $generateur),
+            new ListerCours($repository),
+            new ConsulterCours($repository),
+            new InscrireParticipant($repository),
+            new ConsulterInscription($repository),
+            $membre,
+            new DesinscrireParticipant($repository, $generateur, $publieur),
+        );
+        $requete = $this->requetes->createServerRequest('DELETE', '/cours/cours-1/inscriptions/' . self::ALICE)
+            ->withHeader('Authorization', 'Bearer jeton-test');
+
+        $reponse = $app->handle($requete);
+
+        self::assertSame(204, $reponse->getStatusCode());
+        self::assertCount(1, $publieur->evenementsPublies());
+    }
+
+    public function test_un_membre_ne_peut_pas_annuler_l_inscription_d_un_autre(): void
+    {
+        $repository = new CoursRepositoryEnMemoire();
+        $generateur = new GenerateurIdentifiantPrevisible();
+        $publieur = new PublieurPlaceLibereeEnMemoire();
+        $cours = new \App\Domain\Cours(
+            'cours-1',
+            'Yoga',
+            new \App\Domain\Capacite(1),
+            new \DateTimeImmutable('2026-12-01T10:00:00+00:00'),
+        );
+        $cours->inscrire(self::ALICE);
+        $cours->inscrire(self::BOB);
+        $repository->enregistrer($cours);
+        $membre = new class(self::ALICE) implements VerificateurJeton {
+            public function __construct(private string $id)
+            {
+            }
+
+            public function verifier(string $jeton): object
+            {
+                return (object) ['sub' => $this->id, 'role' => 'membre'];
+            }
+        };
+        $app = CreerApplicationHttp::creer(
+            new CreerCours($repository, $generateur),
+            new ListerCours($repository),
+            new ConsulterCours($repository),
+            new InscrireParticipant($repository),
+            new ConsulterInscription($repository),
+            $membre,
+            new DesinscrireParticipant($repository, $generateur, $publieur),
+        );
+        $requete = $this->requetes->createServerRequest('DELETE', '/cours/cours-1/inscriptions/' . self::BOB)
+            ->withHeader('Authorization', 'Bearer jeton-test');
+
+        $reponse = $app->handle($requete);
+
+        self::assertSame(403, $reponse->getStatusCode());
+        self::assertCount(0, $publieur->evenementsPublies());
+    }
+
     /** @param array<string, mixed>|null $corps */
     private function appeler(string $methode, string $chemin, ?array $corps = null): ResponseInterface
     {
@@ -208,7 +312,7 @@ final class RoutesCoursTest extends TestCase
             new CreerCours($repository, $generateur),
             new ListerCours($repository),
             new ConsulterCours($repository),
-            new InscrireParticipant($repository, $generateur, new PublieurInscriptionEnregistreeEnMemoire()),
+            new InscrireParticipant($repository),
             new ConsulterInscription($repository),
             $membre,
         );

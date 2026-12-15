@@ -1,13 +1,13 @@
 <?php
 namespace Tests\Unit\Infrastructure\RabbitMq;
 
-use App\Application\InscriptionEnregistree;
-use App\Infrastructure\RabbitMq\PublieurInscriptionEnregistreeRabbitMq;
+use App\Application\PlaceLiberee;
+use App\Infrastructure\RabbitMq\PublieurPlaceLibereeRabbitMq;
 use PHPUnit\Framework\TestCase;
 use PhpAmqpLib\Channel\AMQPChannel;
 use PhpAmqpLib\Message\AMQPMessage;
 
-final class PublieurInscriptionEnregistreeRabbitMqTest extends TestCase
+final class PublieurPlaceLibereeRabbitMqTest extends TestCase
 {
     public function test_publie_un_message_persistant_et_attend_la_confirmation(): void
     {
@@ -15,7 +15,7 @@ final class PublieurInscriptionEnregistreeRabbitMqTest extends TestCase
         $canal = $this->canalAvecResultat('ack', $messagePublie);
         $evenement = $this->evenement();
 
-        (new PublieurInscriptionEnregistreeRabbitMq($canal))->publier($evenement);
+        (new PublieurPlaceLibereeRabbitMq($canal))->publier($evenement);
 
         self::assertInstanceOf(AMQPMessage::class, $messagePublie);
         self::assertSame(
@@ -24,8 +24,8 @@ final class PublieurInscriptionEnregistreeRabbitMqTest extends TestCase
                 'occurredAt' => $evenement->occurredAt->format(\DateTimeInterface::ATOM),
                 'coursId' => $evenement->coursId,
                 'coursIntitule' => $evenement->coursIntitule,
-                'participantId' => $evenement->participantId,
-                'statut' => $evenement->statut,
+                'participantLibereId' => $evenement->participantLibereId,
+                'premierEnAttenteId' => $evenement->premierEnAttenteId,
             ],
             json_decode($messagePublie->getBody(), true, 512, JSON_THROW_ON_ERROR),
         );
@@ -41,7 +41,7 @@ final class PublieurInscriptionEnregistreeRabbitMqTest extends TestCase
     {
         $messagePublie = null;
         $canal = $this->canalAvecResultat('nack', $messagePublie);
-        $publieur = new PublieurInscriptionEnregistreeRabbitMq($canal);
+        $publieur = new PublieurPlaceLibereeRabbitMq($canal);
 
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('RabbitMQ a refusé');
@@ -53,7 +53,7 @@ final class PublieurInscriptionEnregistreeRabbitMqTest extends TestCase
     {
         $messagePublie = null;
         $canal = $this->canalAvecResultat('return', $messagePublie);
-        $publieur = new PublieurInscriptionEnregistreeRabbitMq($canal);
+        $publieur = new PublieurPlaceLibereeRabbitMq($canal);
 
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('aucune file');
@@ -93,7 +93,7 @@ final class PublieurInscriptionEnregistreeRabbitMqTest extends TestCase
                     return true;
                 }),
                 'sport.evenements',
-                'sport.inscription.enregistree',
+                'sport.place.liberee',
                 true,
             );
         $canal->expects(self::once())
@@ -106,7 +106,7 @@ final class PublieurInscriptionEnregistreeRabbitMqTest extends TestCase
                     return;
                 }
                 if ($resultat === 'return') {
-                    $gestionnaires['return'](312, 'NO_ROUTE', 'sport.evenements', 'sport.inscription.enregistree', $message);
+                    $gestionnaires['return'](312, 'NO_ROUTE', 'sport.evenements', 'sport.place.liberee', $message);
                 }
                 $gestionnaires['ack']($message);
             });
@@ -114,15 +114,15 @@ final class PublieurInscriptionEnregistreeRabbitMqTest extends TestCase
         return $canal;
     }
 
-    private function evenement(): InscriptionEnregistree
+    private function evenement(): PlaceLiberee
     {
-        return new InscriptionEnregistree(
+        return new PlaceLiberee(
             'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
             new \DateTimeImmutable('2026-12-14T17:00:00+00:00'),
             'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
             'Yoga',
             'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
-            'inscrit',
+            'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
         );
     }
 }

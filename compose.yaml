@@ -58,5 +58,18 @@ services:
       redis: { condition: service_started }
       auth-service: { condition: service_started }
 
+  worker:
+    build: ./worker
+    environment:
+      AMQP_HOST: rabbitmq
+      AMQP_PORT: 5672
+      AMQP_USER: guest
+      AMQP_PASSWORD: guest
+      AMQP_VHOST: /
+      DATABASE_URL: postgres://app:app@postgres:5432/sport
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+
 volumes:
   donnees-postgres:
