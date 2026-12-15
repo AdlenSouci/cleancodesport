@@ -9,6 +9,7 @@ final class Cours
     private \DateTimeImmutable $debut;
     private array $inscrits;
     private array $listeAttente;
+    private bool $annule;
 
     //Constructeur pour créer un cours vide
     public function __construct(string $id, string $intitule, Capacite $capacite, \DateTimeImmutable $debut)
@@ -19,6 +20,7 @@ final class Cours
         $this->debut = $debut;
         $this->inscrits = [];
         $this->listeAttente = [];
+        $this->annule = false;
     }
 
     /**
@@ -33,10 +35,12 @@ final class Cours
         \DateTimeImmutable $debut,
         array $inscrits,
         array $listeAttente,
+        bool $annule = false,
     ): self {
         $cours = new self($id, $intitule, $capacite, $debut);
         $cours->inscrits = array_values($inscrits);
         $cours->listeAttente = array_values($listeAttente);
+        $cours->annule = $annule;
         return $cours;
     }
 
@@ -72,9 +76,27 @@ final class Cours
         return $this->debut;
     }
 
+    public function estAnnule(): bool
+    {
+        return $this->annule;
+    }
+
+    public function annuler(): bool
+    {
+        if ($this->annule) {
+            return false;
+        }
+
+        $this->annule = true;
+        return true;
+    }
+
     //Inscrit la personne au cours choisi
     public function inscrire(string $participantId): ResultatInscription
     {
+        if ($this->annule) {
+            throw new CoursNonActif($this->id);
+        }
         if (in_array($participantId, $this->inscrits) || in_array($participantId, $this->listeAttente)) {
             throw new ParticipantDejaInscrit($participantId, $this->id);
         }
@@ -90,6 +112,9 @@ final class Cours
     //désinscrire un utilisateur met à jour la file d'attente
     public function desinscrire(string $participantId): void
     {
+        if ($this->annule) {
+            throw new CoursNonActif($this->id);
+        }
         $this->inscrits = array_values(array_diff($this->inscrits, [$participantId]));
         $this->listeAttente = array_values(array_diff($this->listeAttente, [$participantId]));
     }

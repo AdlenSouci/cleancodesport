@@ -22,6 +22,22 @@ void require_invalid(const nlohmann::json& event) {
     }
 }
 
+void require_valid_annulation(const nlohmann::json& event) {
+    std::string reason;
+    if (!cleancodesport::validate_cours_annule_event(event, reason)) {
+        std::cerr << "Événement CoursAnnule valide refusé : " << reason << std::endl;
+        std::exit(1);
+    }
+}
+
+void require_invalid_annulation(const nlohmann::json& event) {
+    std::string reason;
+    if (cleancodesport::validate_cours_annule_event(event, reason)) {
+        std::cerr << "Événement CoursAnnule invalide accepté" << std::endl;
+        std::exit(1);
+    }
+}
+
 }
 
 int main() {
@@ -64,6 +80,27 @@ int main() {
     invalid_waiting_participant["premierEnAttenteId"] = "not-a-uuid";
     require_invalid(invalid_waiting_participant);
 
-    std::cout << "Validation du contrat PlaceLiberee : OK" << std::endl;
+    const nlohmann::json annulation{
+        {"eventId", "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"},
+        {"occurredAt", "2026-12-14T17:00:00+00:00"},
+        {"coursId", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"},
+        {"coursIntitule", "Yoga"},
+        {"inscritsIds", nlohmann::json::array({
+            "cccccccc-cccc-4ccc-8ccc-cccccccccccc"})},
+        {"listeAttenteIds", nlohmann::json::array()},
+    };
+    require_valid_annulation(annulation);
+
+    auto annulation_invalid_uuid = annulation;
+    annulation_invalid_uuid["listeAttenteIds"] = nlohmann::json::array({"not-a-uuid"});
+    require_invalid_annulation(annulation_invalid_uuid);
+
+    auto annulation_duplicate = annulation;
+    annulation_duplicate["inscritsIds"] = nlohmann::json::array({
+        "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        "cccccccc-cccc-4ccc-8ccc-cccccccccccc"});
+    require_invalid_annulation(annulation_duplicate);
+
+    std::cout << "Validation des contrats PlaceLiberee et CoursAnnule : OK" << std::endl;
     return 0;
 }

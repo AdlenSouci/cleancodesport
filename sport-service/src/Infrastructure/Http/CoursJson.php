@@ -7,7 +7,7 @@ use App\Domain\ResultatInscription;
 
 final class CoursJson
 {
-    /** @return array{id: string, intitule: string, places: int, debut: string, nombreInscrits: int, placesRestantes: int} */
+    /** @return array{id: string, intitule: string, places: int, debut: string, statut: string, nombreInscrits: int, placesRestantes: int} */
     public static function depuisCours(Cours $cours): array
     {
         return [
@@ -15,6 +15,7 @@ final class CoursJson
             'intitule' => $cours->intitule(),
             'places' => $cours->places(),
             'debut' => $cours->debut()->format(\DateTimeInterface::ATOM),
+            'statut' => $cours->estAnnule() ? 'annule' : 'actif',
             'nombreInscrits' => $cours->nombreInscrits(),
             'placesRestantes' => $cours->placesRestantes(),
         ];

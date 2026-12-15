@@ -54,6 +54,27 @@ final class CoursRepositoryPostgresTest extends TestCase
         $this->assertTrue($lu->estInscrit('22222222-2222-4222-8222-222222222222'));
     }
 
+    public function test_statut_annule_est_persiste_avec_les_inscriptions(): void
+    {
+        $repo = new CoursRepositoryPostgres($this->pdo);
+        $cours = new Cours(
+            self::ID,
+            'Cours annulé',
+            new Capacite(1),
+            new \DateTimeImmutable('2026-12-01 10:00:00')
+        );
+        $cours->inscrire('22222222-2222-4222-8222-222222222222');
+        $repo->enregistrer($cours);
+
+        $cours->annuler();
+        $repo->enregistrer($cours);
+        $lu = $repo->parIdentifiant(self::ID);
+
+        $this->assertNotNull($lu);
+        $this->assertTrue($lu->estAnnule());
+        $this->assertTrue($lu->estInscrit('22222222-2222-4222-8222-222222222222'));
+    }
+
     public function test_ecriture_concurrente_est_refusee(): void
     {
         // 1) on crée le cours une première fois

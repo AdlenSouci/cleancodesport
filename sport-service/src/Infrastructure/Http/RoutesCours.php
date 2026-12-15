@@ -3,6 +3,7 @@ namespace App\Infrastructure\Http;
 
 use App\Application\ConsulterCours;
 use App\Application\ConsulterInscription;
+use App\Application\AnnulerCours;
 use App\Application\CreerCours;
 use App\Application\Demandeur;
 use App\Application\DesinscrireParticipant;
@@ -26,6 +27,7 @@ final class RoutesCours
         InscrireParticipant $inscrireParticipant,
         ConsulterInscription $consulterInscription,
         ?DesinscrireParticipant $desinscrireParticipant = null,
+        ?AnnulerCours $annulerCours = null,
     ): void {
         $valideur = self::valideur();
 
@@ -88,6 +90,19 @@ HTML;
             $cours = $consulterCours->executer($ids['coursId']);
             return self::json($response, CoursJson::depuisCours($cours));
         });
+
+        if ($annulerCours !== null) {
+            $app->delete('/cours/{coursId}', function (Request $request, Response $response, array $args) use ($annulerCours, $valideur): Response {
+                $ids = $valideur->valider(['coursId' => (string) $args['coursId']], Schemas::identifiantCours());
+                $demandeur = $request->getAttribute('demandeur');
+                if (!$demandeur instanceof Demandeur || $demandeur->role !== 'admin') {
+                    throw new NonAutorise('Réservé aux administrateurs');
+                }
+
+                $annulerCours->executer($ids['coursId'], $demandeur);
+                return $response->withStatus(204);
+            });
+        }
 
         $app->post('/cours/{coursId}/inscriptions', function (Request $request, Response $response, array $args) use ($inscrireParticipant, $valideur): Response {
             $ids = $valideur->valider(

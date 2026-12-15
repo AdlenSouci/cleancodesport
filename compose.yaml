@@ -67,9 +67,11 @@ services:
       AMQP_PASSWORD: guest
       AMQP_VHOST: /
       DATABASE_URL: postgres://app:app@postgres:5432/sport
+      WORKER_FAILURE_RATE: "${WORKER_FAILURE_RATE:-0.5}"
     depends_on:
       postgres: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
+    restart: on-failure
 
 volumes:
   donnees-postgres:

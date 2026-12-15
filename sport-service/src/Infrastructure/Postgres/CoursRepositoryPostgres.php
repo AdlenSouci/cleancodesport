@@ -28,14 +28,15 @@ final class CoursRepositoryPostgres implements CoursRepository
 
             if (!$existe) {
                 $stmt = $this->pdo->prepare(
-                    'INSERT INTO cours (id, intitule, places, debut, version)
-                     VALUES (:id, :intitule, :places, :debut, 1)'
+                    'INSERT INTO cours (id, intitule, places, debut, statut, version)
+                     VALUES (:id, :intitule, :places, :debut, :statut, 1)'
                 );
                 $stmt->execute([
                     'id' => $id,
                     'intitule' => $cours->intitule(),
                     'places' => $cours->places(),
                     'debut' => $cours->debut()->format(\DateTimeInterface::ATOM),
+                    'statut' => $cours->estAnnule() ? 'annule' : 'actif',
                 ]);
                 $this->versions[$id] = 1;
             } else {
@@ -45,6 +46,7 @@ final class CoursRepositoryPostgres implements CoursRepository
                      SET intitule = :intitule,
                          places = :places,
                          debut = :debut,
+                     statut = :statut,
                          version = version + 1
                      WHERE id = :id AND version = :version'
                 );
@@ -53,6 +55,7 @@ final class CoursRepositoryPostgres implements CoursRepository
                     'intitule' => $cours->intitule(),
                     'places' => $cours->places(),
                     'debut' => $cours->debut()->format(\DateTimeInterface::ATOM),
+                    'statut' => $cours->estAnnule() ? 'annule' : 'actif',
                     'version' => $version,
                 ]);
                 if ($stmt->rowCount() === 0) {
@@ -74,7 +77,7 @@ final class CoursRepositoryPostgres implements CoursRepository
     public function parIdentifiant(string $id): ?Cours
     {
         $stmt = $this->pdo->prepare(
-            'SELECT id, intitule, places, debut, version FROM cours WHERE id = :id'
+            'SELECT id, intitule, places, debut, statut, version FROM cours WHERE id = :id'
         );
         $stmt->execute(['id' => $id]);
         $ligne = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -89,7 +92,7 @@ final class CoursRepositoryPostgres implements CoursRepository
     public function paginer(int $limit, int $offset): array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT id, intitule, places, debut, version
+            'SELECT id, intitule, places, debut, statut, version
              FROM cours
              ORDER BY debut ASC
              LIMIT :limit OFFSET :offset'
@@ -143,6 +146,7 @@ final class CoursRepositoryPostgres implements CoursRepository
             new \DateTimeImmutable((string) $ligne['debut']),
             $inscrits,
             $attente,
+            $ligne['statut'] === 'annule',
         );
     }
 

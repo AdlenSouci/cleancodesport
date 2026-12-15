@@ -93,6 +93,19 @@ paths:
               schema: { $ref: "#/components/schemas/Cours" }
         "401": { $ref: "#/components/responses/NonAuthentifie" }
         "404": { $ref: "#/components/responses/Probleme" }
+    delete:
+      tags: [cours]
+      operationId: annulerCours
+      summary: Annuler un cours
+      description: Réservé au rôle admin. Le cours et ses inscriptions sont conservés avec le statut annule ; les participants sont notifiés en arrière-plan.
+      parameters:
+        - $ref: "#/components/parameters/CoursId"
+      responses:
+        "204":
+          description: Cours annulé et événement de notification publié
+        "401": { $ref: "#/components/responses/NonAuthentifie" }
+        "403": { $ref: "#/components/responses/NonAutorise" }
+        "404": { $ref: "#/components/responses/Probleme" }
 
   /cours/{coursId}/inscriptions:
     post:
@@ -244,7 +257,7 @@ components:
 
     Cours:
       type: object
-      required: [id, intitule, places, debut, nombreInscrits, placesRestantes]
+      required: [id, intitule, places, debut, statut, nombreInscrits, placesRestantes]
       properties:
         id: { type: string, format: uuid }
         intitule: { type: string }
@@ -253,6 +266,9 @@ components:
           minimum: 1
           description: Capacité du cours
         debut: { type: string, format: date-time }
+        statut:
+          type: string
+          enum: [actif, annule]
         nombreInscrits:
           type: integer
           minimum: 0

@@ -63,21 +63,38 @@ PromotionListeAttentePostgres::~PromotionListeAttentePostgres() {
     }
 }
 
-std::optional<std::string> PromotionListeAttentePostgres::promouvoirPremier(
+PromotionListeAttente::Resultat PromotionListeAttentePostgres::promouvoirPremier(
+    const std::string& event_id,
     const std::string& cours_id) {
     bool transaction_ouverte = false;
     try {
         execute(connection_, "BEGIN");
         transaction_ouverte = true;
 
+        const auto evenement = query(
+            connection_,
+            "INSERT INTO evenements_traites (event_id) VALUES ($1::uuid) "
+            "ON CONFLICT (event_id) DO NOTHING RETURNING event_id",
+            {event_id.c_str()});
+        if (PQntuples(evenement.get()) == 0) {
+            execute(connection_, "COMMIT");
+            transaction_ouverte = false;
+            return {true, std::nullopt};
+        }
+
         const auto cours = query(
             connection_,
-            "SELECT places FROM cours WHERE id = $1::uuid FOR UPDATE",
+            "SELECT places, statut FROM cours WHERE id = $1::uuid FOR UPDATE",
             {cours_id.c_str()});
         if (PQntuples(cours.get()) != 1) {
             throw std::runtime_error("Cours absent lors de la promotion : " + cours_id);
         }
         const int capacite = std::stoi(value(cours.get(), 0, 0));
+        if (value(cours.get(), 0, 1) == "annule") {
+            execute(connection_, "COMMIT");
+            transaction_ouverte = false;
+            return {false, std::nullopt};
+        }
 
         const auto inscrits = query(
             connection_,
@@ -87,7 +104,7 @@ std::optional<std::string> PromotionListeAttentePostgres::promouvoirPremier(
         if (nombre_inscrits >= capacite) {
             execute(connection_, "COMMIT");
             transaction_ouverte = false;
-            return std::nullopt;
+            return {false, std::nullopt};
         }
 
         const auto attente = query(
@@ -99,7 +116,7 @@ std::optional<std::string> PromotionListeAttentePostgres::promouvoirPremier(
         if (PQntuples(attente.get()) == 0) {
             execute(connection_, "COMMIT");
             transaction_ouverte = false;
-            return std::nullopt;
+            return {false, std::nullopt};
         }
         const std::string participant_id = value(attente.get(), 0, 0);
         const std::string ancienne_position = value(attente.get(), 0, 1);
@@ -132,7 +149,7 @@ std::optional<std::string> PromotionListeAttentePostgres::promouvoirPremier(
             {cours_id.c_str(), ancienne_position.c_str()});
         execute(connection_, "COMMIT");
         transaction_ouverte = false;
-        return participant_id;
+        return {false, participant_id};
     } catch (...) {
         if (transaction_ouverte) {
             try {
@@ -145,6 +162,22 @@ std::optional<std::string> PromotionListeAttentePostgres::promouvoirPremier(
         }
         throw;
     }
+}
+
+bool PromotionListeAttentePostgres::dejaTraite(const std::string& event_id) {
+    const auto result = query(
+        connection_,
+        "SELECT 1 FROM evenements_traites WHERE event_id = $1::uuid",
+        {event_id.c_str()});
+    return PQntuples(result.get()) != 0;
+}
+
+void PromotionListeAttentePostgres::marquerTraite(const std::string& event_id) {
+    query(
+        connection_,
+        "INSERT INTO evenements_traites (event_id) VALUES ($1::uuid) "
+        "ON CONFLICT (event_id) DO NOTHING RETURNING event_id",
+        {event_id.c_str()});
 }
 
 }

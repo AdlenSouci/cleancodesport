@@ -3,6 +3,7 @@ namespace Tests\Unit\Infrastructure\Http;
 
 use App\Application\ConsulterCours;
 use App\Application\ConsulterInscription;
+use App\Application\AnnulerCours;
 use App\Application\CreerCours;
 use App\Application\DesinscrireParticipant;
 use App\Application\InscrireParticipant;
@@ -11,6 +12,7 @@ use App\Application\ListerCours;
 use App\Infrastructure\Http\CreerApplicationHttp;
 use App\Infrastructure\Memoire\CoursRepositoryEnMemoire;
 use App\Infrastructure\Memoire\PublieurPlaceLibereeEnMemoire;
+use App\Infrastructure\Memoire\PublieurCoursAnnuleEnMemoire;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Slim\App;
@@ -23,12 +25,14 @@ final class RoutesCoursTest extends TestCase
     private App $app;
     private ServerRequestFactory $requetes;
     private PublieurPlaceLibereeEnMemoire $publieurPlaceLiberee;
+    private PublieurCoursAnnuleEnMemoire $publieurCoursAnnule;
 
     protected function setUp(): void
     {
         $repository = new CoursRepositoryEnMemoire();
         $generateur = new GenerateurIdentifiantPrevisible();
         $this->publieurPlaceLiberee = new PublieurPlaceLibereeEnMemoire();
+        $this->publieurCoursAnnule = new PublieurCoursAnnuleEnMemoire();
         $this->app = CreerApplicationHttp::creer(
             new CreerCours($repository, $generateur),
             new ListerCours($repository),
@@ -37,6 +41,7 @@ final class RoutesCoursTest extends TestCase
             new ConsulterInscription($repository),
             new VerificateurJetonFactice(),
             new DesinscrireParticipant($repository, $generateur, $this->publieurPlaceLiberee),
+            new AnnulerCours($repository, $generateur, $this->publieurCoursAnnule),
         );
         $this->requetes = new ServerRequestFactory();
     }
@@ -65,6 +70,7 @@ final class RoutesCoursTest extends TestCase
         $this->assertSame(10, $corps['places']);
         $this->assertSame(0, $corps['nombreInscrits']);
         $this->assertSame(10, $corps['placesRestantes']);
+        $this->assertSame('actif', $corps['statut']);
     }
 
     public function test_get_cours_liste_paginee_renvoie_200(): void
@@ -100,6 +106,39 @@ final class RoutesCoursTest extends TestCase
         $corps = $this->json($reponse);
         $this->assertSame('cours-1', $corps['id']);
         $this->assertSame('Yoga', $corps['intitule']);
+    }
+
+    public function test_admin_peut_annuler_un_cours_et_publier_levenement(): void
+    {
+        $this->unCoursDe(1);
+        $this->appeler('POST', '/cours/cours-1/inscriptions', ['participantId' => self::ALICE]);
+
+        $reponse = $this->appeler('DELETE', '/cours/cours-1');
+
+        self::assertSame(204, $reponse->getStatusCode());
+        self::assertCount(1, $this->publieurCoursAnnule->evenementsPublies());
+        self::assertSame([self::ALICE], $this->publieurCoursAnnule->evenementsPublies()[0]->inscritsIds);
+        $cours = $this->appeler('GET', '/cours/cours-1');
+        self::assertSame('annule', $this->json($cours)['statut']);
+    }
+
+    public function test_un_cours_annule_refuse_une_nouvelle_inscription(): void
+    {
+        $this->unCoursDe(1);
+        $this->appeler('DELETE', '/cours/cours-1');
+
+        $reponse = $this->appeler(
+            'POST',
+            '/cours/cours-1/inscriptions',
+            ['participantId' => self::ALICE],
+        );
+
+        self::assertSame(409, $reponse->getStatusCode());
+        self::assertSame(
+            'https://exemple.fr/problemes/cours-annule',
+            $this->json($reponse)['type'],
+        );
+        self::assertCount(0, $this->publieurPlaceLiberee->evenementsPublies());
     }
 
     private const ALICE = '11111111-1111-4111-8111-111111111111';

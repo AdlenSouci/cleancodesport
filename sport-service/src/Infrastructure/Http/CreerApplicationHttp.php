@@ -2,6 +2,7 @@
 namespace App\Infrastructure\Http;
 
 use App\Application\ConflitDeVersion;
+use App\Application\AnnulerCours;
 use App\Application\ConsulterCours;
 use App\Application\ConsulterInscription;
 use App\Application\CoursIntrouvable;
@@ -15,6 +16,7 @@ use App\Application\InscrireParticipant;
 use App\Application\ListerCours;
 use App\Application\VerificateurJeton;
 use App\Domain\CapaciteInvalide;
+use App\Domain\CoursNonActif;
 use App\Domain\ErreurDomaine;
 use App\Domain\ParticipantDejaInscrit;
 use Psr\Http\Message\ResponseInterface as Response;
@@ -37,6 +39,7 @@ final class CreerApplicationHttp
         ConsulterInscription $consulterInscription,
         VerificateurJeton $verificateurJeton,
         ?DesinscrireParticipant $desinscrireParticipant = null,
+        ?AnnulerCours $annulerCours = null,
     ): \Slim\App {
         $app = AppFactory::create();
         $app->addBodyParsingMiddleware();
@@ -51,6 +54,7 @@ final class CreerApplicationHttp
             $inscrireParticipant,
             $consulterInscription,
             $desinscrireParticipant,
+            $annulerCours,
         );
 
         $errorMiddleware = $app->addErrorMiddleware(false, true, true);
@@ -77,6 +81,7 @@ final class CreerApplicationHttp
             $exception instanceof CapaciteInvalide => [422, $exception->code(), $exception->getMessage()],
             $exception instanceof ParticipantDejaInscrit => [409, $exception->code(), $exception->getMessage()],
             $exception instanceof ConflitDeVersion => [409, 'conflit-de-version', $exception->getMessage()],
+            $exception instanceof CoursNonActif => [409, $exception->code(), $exception->getMessage()],
             $exception instanceof CoursIntrouvable => [404, 'cours-introuvable', $exception->getMessage()],
             $exception instanceof InscriptionIntrouvable => [404, 'inscription-introuvable', $exception->getMessage()],
             $exception instanceof HttpNotFoundException => [404, 'introuvable', 'Ressource introuvable'],

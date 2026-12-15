@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cleancodesport.example/contrats/evenements/cours-annule.schema.json",
+  "title": "CoursAnnule",
+  "description": "Événement émis lorsqu'un administrateur annule un cours en conservant ses inscriptions.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "occurredAt",
+    "coursId",
+    "coursIntitule",
+    "inscritsIds",
+    "listeAttenteIds"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "coursId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "coursIntitule": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "inscritsIds": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
+    },
+    "listeAttenteIds": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
+    }
+  }
+}

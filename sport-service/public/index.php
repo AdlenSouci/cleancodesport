@@ -5,6 +5,7 @@ require __DIR__ . '/../vendor/autoload.php';
 
 use App\Application\ConsulterCours;
 use App\Application\ConsulterInscription;
+use App\Application\AnnulerCours;
 use App\Application\CreerCours;
 use App\Application\DesinscrireParticipant;
 use App\Application\InscrireParticipant;
@@ -12,6 +13,7 @@ use App\Application\ListerCours;
 use App\Infrastructure\Http\CreerApplicationHttp;
 use App\Infrastructure\Http\VerificateurJetonJwks;
 use App\Infrastructure\RabbitMq\PublieurPlaceLibereeRabbitMq;
+use App\Infrastructure\RabbitMq\PublieurCoursAnnuleRabbitMq;
 use App\Infrastructure\Postgres\CoursRepositoryPostgres;
 use App\Infrastructure\Uuid\GenerateurUuid;
 use PhpAmqpLib\Connection\AMQPStreamConnection;
@@ -58,6 +60,7 @@ $connexionRabbitMq = new AMQPStreamConnection(
     $vhost,
 );
 $publieurPlaceLiberee = new PublieurPlaceLibereeRabbitMq($connexionRabbitMq->channel());
+$publieurCoursAnnule = new PublieurCoursAnnuleRabbitMq($connexionRabbitMq->channel());
 register_shutdown_function(static function () use ($connexionRabbitMq): void {
     if ($connexionRabbitMq->isConnected()) {
         $connexionRabbitMq->close();
@@ -70,6 +73,7 @@ $consulterCours = new ConsulterCours($repository);
 $inscrireParticipant = new InscrireParticipant($repository);
 $consulterInscription = new ConsulterInscription($repository);
 $desinscrireParticipant = new DesinscrireParticipant($repository, $generateur, $publieurPlaceLiberee);
+$annulerCours = new AnnulerCours($repository, $generateur, $publieurCoursAnnule);
 
 $verificateur = new VerificateurJetonJwks(
     getenv('JWKS_URL') ?: 'http://auth-service:3001/.well-known/jwks.json',
@@ -85,6 +89,7 @@ $app = CreerApplicationHttp::creer(
     $consulterInscription,
     $verificateur,
     $desinscrireParticipant,
+    $annulerCours,
 );
 
 $app->run();

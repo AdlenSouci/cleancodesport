@@ -18,6 +18,13 @@ const std::set<std::string> required_fields{
     "coursIntitule",
     "participantLibereId",
     "premierEnAttenteId"};
+const std::set<std::string> required_cours_annule_fields{
+    "eventId",
+    "occurredAt",
+    "coursId",
+    "coursIntitule",
+    "inscritsIds",
+    "listeAttenteIds"};
 
 bool is_uuid(const nlohmann::json& value) {
     return value.is_string() && std::regex_match(value.get_ref<const std::string&>(), uuid_pattern);
@@ -104,6 +111,63 @@ bool validate_place_liberee_event(const nlohmann::json& event, std::string& reas
     if (!event["premierEnAttenteId"].is_null() && !is_uuid(event["premierEnAttenteId"])) {
         reason = "premierEnAttenteId doit être un UUID ou null";
         return false;
+    }
+
+    reason.clear();
+    return true;
+}
+
+bool validate_cours_annule_event(const nlohmann::json& event, std::string& reason) {
+    if (!event.is_object()) {
+        reason = "le corps doit être un objet JSON";
+        return false;
+    }
+
+    for (const auto& field : required_cours_annule_fields) {
+        if (!event.contains(field)) {
+            reason = "champ obligatoire absent : " + field;
+            return false;
+        }
+    }
+    if (event.size() != required_cours_annule_fields.size()) {
+        reason = "le corps contient un champ non prévu par le contrat";
+        return false;
+    }
+    if (!is_uuid(event["eventId"])) {
+        reason = "eventId doit être un UUID";
+        return false;
+    }
+    if (!is_iso_datetime(event["occurredAt"])) {
+        reason = "occurredAt doit être une date ISO 8601 avec fuseau";
+        return false;
+    }
+    if (!is_uuid(event["coursId"])) {
+        reason = "coursId doit être un UUID";
+        return false;
+    }
+    if (!event["coursIntitule"].is_string()
+        || event["coursIntitule"].get_ref<const std::string&>().empty()
+        || event["coursIntitule"].get_ref<const std::string&>().size() > 200) {
+        reason = "coursIntitule doit contenir entre 1 et 200 caractères";
+        return false;
+    }
+
+    for (const char* field : {"inscritsIds", "listeAttenteIds"}) {
+        if (!event[field].is_array()) {
+            reason = std::string(field) + " doit être un tableau";
+            return false;
+        }
+        std::set<std::string> participants;
+        for (const auto& participant : event[field]) {
+            if (!is_uuid(participant)) {
+                reason = std::string(field) + " ne contient que des UUID";
+                return false;
+            }
+            if (!participants.insert(participant.get<std::string>()).second) {
+                reason = std::string(field) + " ne doit pas contenir de doublons";
+                return false;
+            }
+        }
     }
 
     reason.clear();

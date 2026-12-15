@@ -8,20 +8,23 @@ TraiterPlaceLiberee::TraiterPlaceLiberee(PromotionListeAttente& promotion)
     : promotion_(promotion) {
 }
 
-std::optional<std::string> TraiterPlaceLiberee::executer(const nlohmann::json& event) {
+PromotionListeAttente::Resultat TraiterPlaceLiberee::executer(const nlohmann::json& event) {
+    const std::string event_id = event.at("eventId").get<std::string>();
     const std::string cours_id = event.at("coursId").get<std::string>();
-    auto participant_promu = promotion_.promouvoirPremier(cours_id);
+    const auto resultat = promotion_.promouvoirPremier(event_id, cours_id);
 
-    if (participant_promu) {
-        std::cout << "Place libérée traitée : eventId=" << event.at("eventId")
+    if (resultat.evenement_deja_traite) {
+        std::cout << "Doublon ignoré : eventId=" << event_id << std::endl;
+    } else if (resultat.participant_promu) {
+        std::cout << "Place libérée traitée : eventId=" << event_id
                   << " coursId=" << cours_id
-                  << " participantPromu=" << *participant_promu << std::endl;
+                  << " participantPromu=" << *resultat.participant_promu << std::endl;
     } else {
-        std::cout << "Place libérée traitée sans promotion : eventId=" << event.at("eventId")
+        std::cout << "Place libérée traitée sans promotion : eventId=" << event_id
                   << " coursId=" << cours_id << std::endl;
     }
 
-    return participant_promu;
+    return resultat;
 }
 
 }
