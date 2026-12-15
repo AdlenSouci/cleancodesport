@@ -10,9 +10,10 @@ use App\Application\InscrireParticipant;
 use App\Application\ListerCours;
 use App\Infrastructure\Http\CreerApplicationHttp;
 use App\Infrastructure\Http\VerificateurJetonJwks;
+use App\Infrastructure\RabbitMq\PublieurInscriptionEnregistreeRabbitMq;
 use App\Infrastructure\Postgres\CoursRepositoryPostgres;
-use App\Infrastructure\Memoire\PublieurInscriptionEnregistreeEnMemoire;
 use App\Infrastructure\Uuid\GenerateurUuid;
+use PhpAmqpLib\Connection\AMQPStreamConnection;
 
 $databaseUrl = getenv('DATABASE_URL') ?: 'postgres://app:app@localhost:5433/sport';
 $parts = parse_url($databaseUrl);
@@ -34,7 +35,33 @@ $pdo = new PDO(
 
 $repository = new CoursRepositoryPostgres($pdo); // ← avant c'était EnMemoire
 $generateur = new GenerateurUuid();
-$publieurInscription = new PublieurInscriptionEnregistreeEnMemoire();
+
+$amqpUrl = getenv('AMQP_URL') ?: 'amqp://guest:guest@localhost:5672/';
+$amqp = parse_url($amqpUrl);
+if (
+    $amqp === false
+    || ($amqp['scheme'] ?? null) !== 'amqp'
+    || !isset($amqp['host'], $amqp['user'], $amqp['pass'])
+) {
+    throw new RuntimeException('AMQP_URL invalide');
+}
+$vhost = rawurldecode(trim($amqp['path'] ?? '', '/'));
+if ($vhost === '') {
+    $vhost = '/';
+}
+$connexionRabbitMq = new AMQPStreamConnection(
+    $amqp['host'],
+    $amqp['port'] ?? 5672,
+    rawurldecode($amqp['user']),
+    rawurldecode($amqp['pass']),
+    $vhost,
+);
+$publieurInscription = new PublieurInscriptionEnregistreeRabbitMq($connexionRabbitMq->channel());
+register_shutdown_function(static function () use ($connexionRabbitMq): void {
+    if ($connexionRabbitMq->isConnected()) {
+        $connexionRabbitMq->close();
+    }
+});
 
 $creerCours = new CreerCours($repository, $generateur);
 $listerCours = new ListerCours($repository);
