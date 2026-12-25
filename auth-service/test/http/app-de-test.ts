@@ -3,6 +3,7 @@ import { HacheurArgon2 } from "../../src/infrastructure/crypto/argon2";
 import { FabriqueJetonOpaqueAleatoire } from "../../src/infrastructure/crypto/jeton-opaque";
 import { EmetteurJwtJose } from "../../src/infrastructure/crypto/jwt";
 import { construireApp } from "../../src/infrastructure/http/app";
+import { LimiteurMemoire } from "../../src/infrastructure/http/limiteur-debit";
 import {
   RefreshTokenRepositoryMemoire,
   UtilisateurRepositoryMemoire,
@@ -27,5 +28,5 @@ export async function appDeTest() {
     rafraichir: new Rafraichir(utilisateurs, emetteur, fabrique, refreshTokens, ids, horloge),
     seDeconnecter: new SeDeconnecter(fabrique, refreshTokens, horloge),
     jwks: () => emetteur.jwks(),
-  });
+  }, new LimiteurMemoire());
 }

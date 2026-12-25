@@ -21,6 +21,8 @@ describe("Connexion et JWKS", () => {
     expect(corps.expiresIn).toBe(900);
     expect(typeof corps.accessToken).toBe("string");
     expect(typeof corps.refreshToken).toBe("string");
+    expect(r.headers["ratelimit-limit"]).toBe("5");
+    expect(r.headers["ratelimit-remaining"]).toBe("4");
   });
 
   it("le jeton reçu se vérifie avec le JWKS publié par le service", async () => {
@@ -59,9 +61,50 @@ describe("Connexion et JWKS", () => {
     expect(mauvaisMdp.json().title).toBe(inconnu.json().title);
   });
 
+  it("renvoie 429 et Retry-After à la sixième tentative dans la minute", async () => {
+    const appLimitee = await appDeTest();
+    await appLimitee.inject({ method: "POST", url: "/auth/inscription", payload: IDENTIFIANTS });
+
+    const reponses = [];
+    for (let i = 0; i < 6; i += 1) {
+      reponses.push(await appLimitee.inject({
+        method: "POST",
+        url: "/auth/connexion",
+        payload: { ...IDENTIFIANTS, motDePasse: "mauvais mot de passe" },
+      }));
+    }
+
+    expect(reponses.slice(0, 5).every((reponse) => reponse.statusCode === 401)).toBe(true);
+    expect(reponses.slice(0, 5).every((reponse) => reponse.headers["ratelimit-limit"] === "5")).toBe(true);
+    expect(reponses.slice(0, 5).map((reponse) => reponse.headers["ratelimit-remaining"])).toEqual([
+      "4", "3", "2", "1", "0",
+    ]);
+    expect(reponses[5].statusCode).toBe(429);
+    expect(reponses[5].headers["retry-after"]).toBeDefined();
+    expect(reponses[5].headers["ratelimit-limit"]).toBe("5");
+    expect(reponses[5].headers["ratelimit-remaining"]).toBe("0");
+    expect(reponses[5].headers["content-type"]).toContain("application/problem+json");
+    expect(reponses[5].json()).toMatchObject({
+      type: "https://exemple.fr/problemes/limite-debit-depassee",
+      status: 429,
+    });
+  });
+
   it("400 si le corps est incomplet", async () => {
     const r = await app.inject({ method: "POST", url: "/auth/connexion", payload: { email: "ada@exemple.fr" } });
 
     expect(r.statusCode).toBe(400);
+    expect(r.headers["ratelimit-limit"]).toBe("5");
+    expect(r.headers["ratelimit-remaining"]).toBe("4");
+  });
+
+  it("ne limite pas les routes de santé", async () => {
+    const appLimitee = await appDeTest();
+    const reponses = await Promise.all(
+      Array.from({ length: 6 }, () => appLimitee.inject({ method: "GET", url: "/sante" })),
+    );
+
+    expect(reponses.every((reponse) => reponse.statusCode === 200)).toBe(true);
+    expect(reponses.every((reponse) => reponse.headers["ratelimit-limit"] === undefined)).toBe(true);
   });
 });

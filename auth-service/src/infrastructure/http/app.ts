@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import type { JWK } from "jose";
 import type { Inscrire, Jetons, Rafraichir, SeConnecter, SeDeconnecter } from "../../application/cas-usage";
+import { LimiteDeDebitAtteinte, LimiteurMemoire, type LimiteurDebit } from "./limiteur-debit";
 import {
   EmailDejaUtilise,
   EmailInvalide,
@@ -37,6 +38,8 @@ const IdentifiantsConnexion = z.object({
 });
 
 const DUREE_JETON_ACCES_SECONDES = 15 * 60;
+const LIMITE_CONNEXION = 5;
+const FENETRE_CONNEXION_SECONDES = 60;
 
 const TYPE_BASE = "https://exemple.fr/problemes/";
 const STATUTS = new Map<Function, number>([
@@ -61,12 +64,28 @@ function valider<T>(schema: z.ZodType<T>, donnees: unknown): T {
   return r.data;
 }
 
-export async function construireApp(cas: CasUsageAuth): Promise<FastifyInstance> {
+export async function construireApp(
+  cas: CasUsageAuth,
+  limiteurConnexion: LimiteurDebit = new LimiteurMemoire(),
+): Promise<FastifyInstance> {
   const app = Fastify({ logger: process.env.NODE_ENV !== "test" });
   await app.register(swagger, { mode: "static", specification: { path: CONTRAT, baseDir: "" } });
   await app.register(swaggerUi, { routePrefix: "/docs" });
 
   app.setErrorHandler((erreur: Error & { statusCode?: number }, req, reply) => {
+    if (erreur instanceof LimiteDeDebitAtteinte) {
+      return reply
+        .code(429)
+        .type("application/problem+json")
+        .header("Retry-After", erreur.retryApres)
+        .send({
+          type: `${TYPE_BASE}limite-debit-depassee`,
+          title: "Trop de tentatives de connexion",
+          status: 429,
+          instance: req.url,
+        });
+    }
+
     const probleme =
       erreur instanceof EntreeInvalide
         ? { type: `${TYPE_BASE}entree-invalide`, title: erreur.message, status: 400, erreurs: erreur.erreurs }
@@ -76,6 +95,22 @@ export async function construireApp(cas: CasUsageAuth): Promise<FastifyInstance>
             ? { type: `${TYPE_BASE}requete-invalide`, title: erreur.message, status: erreur.statusCode }
             : (req.log.error(erreur), { type: `${TYPE_BASE}erreur-interne`, title: "Erreur interne", status: 500 });
     return reply.code(probleme.status).type("application/problem+json").send({ ...probleme, instance: req.url });
+  });
+
+  app.addHook("onRequest", async (req, reply) => {
+    if (req.method !== "POST" || req.url.split("?")[0] !== "/auth/connexion") return;
+
+    const decision = await limiteurConnexion.verifier(
+      `connexion:${req.ip}`,
+      LIMITE_CONNEXION,
+      FENETRE_CONNEXION_SECONDES,
+    );
+    reply
+      .header("RateLimit-Limit", decision.limite)
+      .header("RateLimit-Remaining", decision.restantes);
+    if (!decision.autorisee) {
+      throw new LimiteDeDebitAtteinte(decision.retryApres);
+    }
   });
 
   app.get("/sante", async () => ({ statut: "ok" }));

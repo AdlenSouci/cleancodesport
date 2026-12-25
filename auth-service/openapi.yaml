@@ -56,8 +56,44 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Jetons" }
-        "400": { $ref: "#/components/responses/Probleme" }
-        "401": { $ref: "#/components/responses/Probleme" }
+          headers:
+            RateLimit-Limit:
+              required: true
+              schema: { type: integer, const: 5 }
+            RateLimit-Remaining:
+              required: true
+              schema: { type: integer, minimum: 0 }
+        "400":
+          description: Corps de requête invalide
+          headers:
+            RateLimit-Limit: { required: true, schema: { type: integer, const: 5 } }
+            RateLimit-Remaining: { required: true, schema: { type: integer, minimum: 0 } }
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Probleme" }
+        "401":
+          description: Identifiants invalides
+          headers:
+            RateLimit-Limit: { required: true, schema: { type: integer, const: 5 } }
+            RateLimit-Remaining: { required: true, schema: { type: integer, minimum: 0 } }
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Probleme" }
+        "429":
+          description: La limite de cinq tentatives par minute et par adresse IP est dépassée
+          headers:
+            Retry-After:
+              required: true
+              schema: { type: integer, minimum: 1 }
+            RateLimit-Limit:
+              required: true
+              schema: { type: integer, const: 5 }
+            RateLimit-Remaining:
+              required: true
+              schema: { type: integer, const: 0 }
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Probleme" }
   /auth/rafraichissement:
     post:
       tags: [auth]
