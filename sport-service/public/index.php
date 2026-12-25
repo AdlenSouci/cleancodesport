@@ -14,6 +14,7 @@ use App\Infrastructure\Http\CreerApplicationHttp;
 use App\Infrastructure\Http\VerificateurJetonJwks;
 use App\Infrastructure\Http\LimiteurDebitMiddleware;
 use App\Infrastructure\Redis\LimiteurDebitRedis;
+use App\Infrastructure\Postgres\CoursRepositoryCacheAside;
 use App\Infrastructure\RabbitMq\PublieurPlaceLibereeRabbitMq;
 use App\Infrastructure\RabbitMq\PublieurCoursAnnuleRabbitMq;
 use App\Infrastructure\Postgres\CoursRepositoryPostgres;
@@ -27,6 +28,22 @@ $limiteApi = $limiteApiBrute === false
     : filter_var($limiteApiBrute, FILTER_VALIDATE_INT);
 if ($limiteApi === false || $limiteApi < 1) {
     throw new RuntimeException('RATE_LIMIT_API_MAX doit être un entier positif');
+}
+
+$cacheActiveBrut = getenv('CACHE_ENABLED');
+$cacheActive = filter_var(
+    $cacheActiveBrut === false ? 'true' : $cacheActiveBrut,
+    FILTER_VALIDATE_BOOLEAN,
+    FILTER_NULL_ON_FAILURE,
+);
+if ($cacheActive === null) {
+    throw new RuntimeException('CACHE_ENABLED doit être un booléen');
+}
+
+$ttlCacheBrut = getenv('CACHE_TTL_SECONDS');
+$ttlCache = $ttlCacheBrut === false ? 10 : filter_var($ttlCacheBrut, FILTER_VALIDATE_INT);
+if ($ttlCache === false || $ttlCache < 1) {
+    throw new RuntimeException('CACHE_TTL_SECONDS doit être un entier positif');
 }
 
 $databaseUrl = getenv('DATABASE_URL') ?: 'postgres://app:app@localhost:5433/sport';
@@ -47,7 +64,12 @@ $pdo = new PDO(
     [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
 );
 
-$repository = new CoursRepositoryPostgres($pdo); // ← avant c'était EnMemoire
+$redisUrl = getenv('REDIS_URL') ?: 'redis://127.0.0.1:6379';
+$redisClient = new RedisClient($redisUrl);
+$repositoryPostgres = new CoursRepositoryPostgres($pdo);
+$repository = $cacheActive
+    ? new CoursRepositoryCacheAside($repositoryPostgres, $redisClient, $ttlCache)
+    : $repositoryPostgres;
 $generateur = new GenerateurUuid();
 
 $amqpUrl = getenv('AMQP_URL') ?: 'amqp://guest:guest@localhost:5672/';
@@ -72,8 +94,7 @@ $connexionRabbitMq = new AMQPStreamConnection(
 );
 $publieurPlaceLiberee = new PublieurPlaceLibereeRabbitMq($connexionRabbitMq->channel());
 $publieurCoursAnnule = new PublieurCoursAnnuleRabbitMq($connexionRabbitMq->channel());
-$redisUrl = getenv('REDIS_URL') ?: 'redis://127.0.0.1:6379';
-$limiteurDebit = new LimiteurDebitRedis(new RedisClient($redisUrl));
+$limiteurDebit = new LimiteurDebitRedis($redisClient);
 register_shutdown_function(static function () use ($connexionRabbitMq): void {
     if ($connexionRabbitMq->isConnected()) {
         $connexionRabbitMq->close();
