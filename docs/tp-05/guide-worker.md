@@ -234,21 +234,3 @@ docker compose exec -T worker printenv WORKER_FAILURE_RATE
 
 La dernière commande doit afficher `0.5`. Pour désactiver les pannes simulées le temps d’un test, définis la variable à `0` avant de recréer le worker.
 
-## 10. Captures d’écran à joindre
-
-Enregistre les captures dans `docs/captures/`. Les noms ci-dessous sont des suggestions.
-
-| Nom suggéré | Contenu à montrer | Preuve apportée |
-|---|---|---|
-| `tp05-services-worker.png` | `docker compose ps` avec `sport-service`, RabbitMQ, PostgreSQL et `worker` démarrés | Le worker tourne avec la stack |
-| `tp05-rabbitmq-topologie.png` | Console RabbitMQ : exchange, files principales, retry et rejet | Topologie et séparation des événements |
-| `tp05-place-liberee-promotion.png` | Réponse de consultation de Bob après désinscription d’Alice, montrant `inscrit` | Traitement asynchrone de `PlaceLiberee` |
-| `tp05-cours-annule-notifications.png` | Logs worker avec l’`eventId`, les notifications et `CoursAnnule traité` ; réponse API avec `statut: annule` | Annulation persistée et notifications |
-| `tp05-worker-retry-dlq.png` | Logs avec tentatives 1 à 5 et transfert en rejet ; idéalement la file de rejet visible dans RabbitMQ | Retry exponentiel et DLQ |
-| `tp05-tests.png` | Résultat des tests C++ et PHP | Vérifications automatisées |
-
-Ne capture pas un jeton Bearer, un mot de passe, ni des données personnelles réelles. Masque les identifiants si nécessaire. Pour illustrer un retry réussi, prends une capture séparée où un message échoue puis réussit ; le test forcé à `1` démontre le chemin vers la file de rejet, pas le succès.
-
-## 11. Limite de publication à connaître
-
-Le service enregistre l’action métier puis publie directement dans RabbitMQ. Si RabbitMQ est indisponible après l’enregistrement, l’action peut rester enregistrée sans événement et la requête peut échouer. Une outbox corrigerait cette fenêtre en écrivant l’événement dans la transaction métier, puis en le publiant par un relais. Le dépôt décrit ce risque dans le [README principal](../../README.md).
