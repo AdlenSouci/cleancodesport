@@ -12,11 +12,22 @@ use App\Application\InscrireParticipant;
 use App\Application\ListerCours;
 use App\Infrastructure\Http\CreerApplicationHttp;
 use App\Infrastructure\Http\VerificateurJetonJwks;
+use App\Infrastructure\Http\LimiteurDebitMiddleware;
+use App\Infrastructure\Redis\LimiteurDebitRedis;
 use App\Infrastructure\RabbitMq\PublieurPlaceLibereeRabbitMq;
 use App\Infrastructure\RabbitMq\PublieurCoursAnnuleRabbitMq;
 use App\Infrastructure\Postgres\CoursRepositoryPostgres;
 use App\Infrastructure\Uuid\GenerateurUuid;
 use PhpAmqpLib\Connection\AMQPStreamConnection;
+use Predis\Client as RedisClient;
+
+$limiteApiBrute = getenv('RATE_LIMIT_API_MAX');
+$limiteApi = $limiteApiBrute === false
+    ? LimiteurDebitMiddleware::LIMITE_PAR_DEFAUT
+    : filter_var($limiteApiBrute, FILTER_VALIDATE_INT);
+if ($limiteApi === false || $limiteApi < 1) {
+    throw new RuntimeException('RATE_LIMIT_API_MAX doit être un entier positif');
+}
 
 $databaseUrl = getenv('DATABASE_URL') ?: 'postgres://app:app@localhost:5433/sport';
 $parts = parse_url($databaseUrl);
@@ -61,6 +72,8 @@ $connexionRabbitMq = new AMQPStreamConnection(
 );
 $publieurPlaceLiberee = new PublieurPlaceLibereeRabbitMq($connexionRabbitMq->channel());
 $publieurCoursAnnule = new PublieurCoursAnnuleRabbitMq($connexionRabbitMq->channel());
+$redisUrl = getenv('REDIS_URL') ?: 'redis://127.0.0.1:6379';
+$limiteurDebit = new LimiteurDebitRedis(new RedisClient($redisUrl));
 register_shutdown_function(static function () use ($connexionRabbitMq): void {
     if ($connexionRabbitMq->isConnected()) {
         $connexionRabbitMq->close();
@@ -90,6 +103,8 @@ $app = CreerApplicationHttp::creer(
     $verificateur,
     $desinscrireParticipant,
     $annulerCours,
+    $limiteurDebit,
+    $limiteApi,
 );
 
 $app->run();

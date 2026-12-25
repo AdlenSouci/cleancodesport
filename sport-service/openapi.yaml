@@ -47,11 +47,16 @@ paths:
       responses:
         "200":
           description: Page de cours
+          headers:
+            RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+            RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/PageCours" }
         "400": { $ref: "#/components/responses/Probleme" }
         "401": { $ref: "#/components/responses/NonAuthentifie" }
+        "429": { $ref: "#/components/responses/LimiteDebit" }
+        "503": { $ref: "#/components/responses/LimiteurIndisponible" }
     post:
       tags: [cours]
       operationId: creerCours
@@ -70,6 +75,8 @@ paths:
               description: URI du cours créé
               required: true
               schema: { type: string, format: uri }
+            RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+            RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Cours" }
@@ -77,6 +84,8 @@ paths:
         "401": { $ref: "#/components/responses/NonAuthentifie" }
         "403": { $ref: "#/components/responses/NonAutorise" }
         "422": { $ref: "#/components/responses/Probleme" }
+        "429": { $ref: "#/components/responses/LimiteDebit" }
+        "503": { $ref: "#/components/responses/LimiteurIndisponible" }
 
   /cours/{coursId}:
     get:
@@ -88,11 +97,16 @@ paths:
       responses:
         "200":
           description: Cours trouvé
+          headers:
+            RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+            RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Cours" }
         "401": { $ref: "#/components/responses/NonAuthentifie" }
         "404": { $ref: "#/components/responses/Probleme" }
+        "429": { $ref: "#/components/responses/LimiteDebit" }
+        "503": { $ref: "#/components/responses/LimiteurIndisponible" }
     delete:
       tags: [cours]
       operationId: annulerCours
@@ -103,9 +117,14 @@ paths:
       responses:
         "204":
           description: Cours annulé et événement de notification publié
+          headers:
+            RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+            RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
         "401": { $ref: "#/components/responses/NonAuthentifie" }
         "403": { $ref: "#/components/responses/NonAutorise" }
         "404": { $ref: "#/components/responses/Probleme" }
+        "429": { $ref: "#/components/responses/LimiteDebit" }
+        "503": { $ref: "#/components/responses/LimiteurIndisponible" }
 
   /cours/{coursId}/inscriptions:
     post:
@@ -130,6 +149,8 @@ paths:
               description: URI de l'inscription créée
               required: true
               schema: { type: string, format: uri }
+            RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+            RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ResultatInscription" }
@@ -137,6 +158,8 @@ paths:
         "404": { $ref: "#/components/responses/Probleme" }
         "409": { $ref: "#/components/responses/Probleme" }
         "422": { $ref: "#/components/responses/Probleme" }
+        "429": { $ref: "#/components/responses/LimiteDebit" }
+        "503": { $ref: "#/components/responses/LimiteurIndisponible" }
 
   /cours/{coursId}/inscriptions/{participantId}:
     get:
@@ -152,11 +175,16 @@ paths:
       responses:
         "200":
           description: Inscription trouvée
+          headers:
+            RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+            RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Inscription" }
         "401": { $ref: "#/components/responses/NonAuthentifie" }
         "404": { $ref: "#/components/responses/Probleme" }
+        "429": { $ref: "#/components/responses/LimiteDebit" }
+        "503": { $ref: "#/components/responses/LimiteurIndisponible" }
     delete:
       tags: [cours]
       operationId: desinscrireParticipant
@@ -168,11 +196,26 @@ paths:
       responses:
         "204":
           description: Inscription annulée ; une place libérée sera traitée par le worker
+          headers:
+            RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+            RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
         "401": { $ref: "#/components/responses/NonAuthentifie" }
         "403": { $ref: "#/components/responses/NonAutorise" }
         "404": { $ref: "#/components/responses/Probleme" }
+        "429": { $ref: "#/components/responses/LimiteDebit" }
+        "503": { $ref: "#/components/responses/LimiteurIndisponible" }
 
 components:
+  headers:
+    RateLimitLimit:
+      description: Nombre maximal de requêtes autorisées par IP sur la fenêtre (1000 par défaut)
+      required: true
+      schema: { type: integer, minimum: 1, default: 1000 }
+    RateLimitRemaining:
+      description: Nombre de requêtes restantes dans la fenêtre
+      required: true
+      schema: { type: integer, minimum: 0 }
+
   securitySchemes:
     BearerAuth:
       type: http
@@ -209,12 +252,17 @@ components:
   responses:
     Probleme:
       description: Erreur au format Problem Details (RFC 9457)
+      headers:
+        RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+        RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Probleme" }
     NonAuthentifie:
       description: Jeton manquant ou invalide
       headers:
+        RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+        RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
         WWW-Authenticate:
           schema: { type: string, const: Bearer }
           required: true
@@ -223,6 +271,26 @@ components:
           schema: { $ref: "#/components/schemas/Probleme" }
     NonAutorise:
       description: Authentifié mais rôle insuffisant
+      headers:
+        RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+        RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Probleme" }
+    LimiteDebit:
+      description: Le quota de requêtes par adresse IP est dépassé
+      headers:
+        RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+        RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
+        Retry-After:
+          description: Nombre de secondes avant le renouvellement de la fenêtre
+          required: true
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Probleme" }
+    LimiteurIndisponible:
+      description: Impossible de vérifier le quota car Redis est indisponible
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Probleme" }

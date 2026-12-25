@@ -10,6 +10,9 @@ use App\Application\InscrireParticipant;
 use App\Application\VerificateurJeton;
 use App\Application\ListerCours;
 use App\Infrastructure\Http\CreerApplicationHttp;
+use App\Infrastructure\Http\LimiteurDebit;
+use App\Infrastructure\Http\LimiteurDebitEnMemoire;
+use App\Infrastructure\Http\LimiteurIndisponible;
 use App\Infrastructure\Memoire\CoursRepositoryEnMemoire;
 use App\Infrastructure\Memoire\PublieurPlaceLibereeEnMemoire;
 use App\Infrastructure\Memoire\PublieurCoursAnnuleEnMemoire;
@@ -29,11 +32,20 @@ final class RoutesCoursTest extends TestCase
 
     protected function setUp(): void
     {
+        $this->app = $this->nouvelleApplication();
+        $this->requetes = new ServerRequestFactory();
+    }
+
+    private function nouvelleApplication(
+        int $limite = 1000,
+        ?LimiteurDebit $limiteur = null,
+    ): App {
         $repository = new CoursRepositoryEnMemoire();
         $generateur = new GenerateurIdentifiantPrevisible();
         $this->publieurPlaceLiberee = new PublieurPlaceLibereeEnMemoire();
         $this->publieurCoursAnnule = new PublieurCoursAnnuleEnMemoire();
-        $this->app = CreerApplicationHttp::creer(
+
+        return CreerApplicationHttp::creer(
             new CreerCours($repository, $generateur),
             new ListerCours($repository),
             new ConsulterCours($repository),
@@ -42,8 +54,28 @@ final class RoutesCoursTest extends TestCase
             new VerificateurJetonFactice(),
             new DesinscrireParticipant($repository, $generateur, $this->publieurPlaceLiberee),
             new AnnulerCours($repository, $generateur, $this->publieurCoursAnnule),
+            $limiteur ?? new LimiteurDebitEnMemoire(),
+            $limite,
         );
-        $this->requetes = new ServerRequestFactory();
+    }
+
+    private function appelerAvecIp(
+        App $app,
+        string $methode,
+        string $chemin,
+        string $ip,
+        bool $avecJeton = true,
+    ): ResponseInterface {
+        $requete = $this->requetes->createServerRequest(
+            $methode,
+            $chemin,
+            ['REMOTE_ADDR' => $ip],
+        );
+        if ($avecJeton) {
+            $requete = $requete->withHeader('Authorization', 'Bearer jeton-test');
+        }
+
+        return $app->handle($requete);
     }
 
     public function test_get_sante_renvoie_200(): void
@@ -52,6 +84,78 @@ final class RoutesCoursTest extends TestCase
 
         $this->assertSame(200, $reponse->getStatusCode());
         $this->assertSame(['statut' => 'ok'], $this->json($reponse));
+    }
+
+    public function test_limite_api_renvoie_429_problem_details_et_isole_les_ips(): void
+    {
+        $app = $this->nouvelleApplication(1);
+
+        $premiere = $this->appelerAvecIp($app, 'GET', '/cours', '192.0.2.10');
+        $seconde = $this->appelerAvecIp($app, 'GET', '/cours', '192.0.2.10');
+        $autreIp = $this->appelerAvecIp($app, 'GET', '/cours', '192.0.2.11');
+
+        self::assertSame(200, $premiere->getStatusCode());
+        self::assertSame('1', $premiere->getHeaderLine('RateLimit-Limit'));
+        self::assertSame('0', $premiere->getHeaderLine('RateLimit-Remaining'));
+        self::assertSame(429, $seconde->getStatusCode());
+        self::assertSame('1', $seconde->getHeaderLine('RateLimit-Limit'));
+        self::assertSame('0', $seconde->getHeaderLine('RateLimit-Remaining'));
+        self::assertGreaterThanOrEqual(1, (int) $seconde->getHeaderLine('Retry-After'));
+        self::assertSame('application/problem+json', $seconde->getHeaderLine('Content-Type'));
+        self::assertSame(
+            'https://exemple.fr/problemes/limite-debit-depassee',
+            $this->json($seconde)['type'],
+        );
+        self::assertSame(200, $autreIp->getStatusCode());
+    }
+
+    public function test_erreurs_400_et_401_contiennent_les_entetes_de_quota(): void
+    {
+        $app = $this->nouvelleApplication(1);
+
+        $nonAuthentifie = $this->appelerAvecIp($app, 'GET', '/cours', '192.0.2.12', false);
+        $entreeInvalide = $this->appelerAvecIp($app, 'GET', '/cours?limit=abc', '192.0.2.13');
+
+        self::assertSame(401, $nonAuthentifie->getStatusCode());
+        self::assertSame('1', $nonAuthentifie->getHeaderLine('RateLimit-Limit'));
+        self::assertSame('0', $nonAuthentifie->getHeaderLine('RateLimit-Remaining'));
+        self::assertSame(400, $entreeInvalide->getStatusCode());
+        self::assertSame('1', $entreeInvalide->getHeaderLine('RateLimit-Limit'));
+        self::assertSame('0', $entreeInvalide->getHeaderLine('RateLimit-Remaining'));
+    }
+
+    public function test_routes_techniques_sont_exclues_du_quota(): void
+    {
+        $app = $this->nouvelleApplication(1);
+
+        $sante = $this->appelerAvecIp($app, 'GET', '/sante', '192.0.2.14', false);
+        $documentation = $this->appelerAvecIp($app, 'GET', '/docs', '192.0.2.14');
+        $contrat = $this->appelerAvecIp($app, 'GET', '/openapi.yaml', '192.0.2.14');
+        $cours = $this->appelerAvecIp($app, 'GET', '/cours', '192.0.2.14');
+
+        foreach ([$sante, $documentation, $contrat] as $reponse) {
+            self::assertSame(200, $reponse->getStatusCode());
+            self::assertSame('', $reponse->getHeaderLine('RateLimit-Limit'));
+        }
+        self::assertSame(200, $cours->getStatusCode());
+        self::assertSame('0', $cours->getHeaderLine('RateLimit-Remaining'));
+    }
+
+    public function test_redis_indisponible_renvoie_503_problem_details(): void
+    {
+        $limiteur = new class implements LimiteurDebit {
+            public function verifier(string $cle, int $limite, int $fenetreSecondes): \App\Infrastructure\Http\DecisionLimiteur
+            {
+                throw new LimiteurIndisponible('Redis indisponible');
+            }
+        };
+        $app = $this->nouvelleApplication(1, $limiteur);
+
+        $reponse = $this->appelerAvecIp($app, 'GET', '/cours', '192.0.2.15');
+
+        self::assertSame(503, $reponse->getStatusCode());
+        self::assertSame('application/problem+json', $reponse->getHeaderLine('Content-Type'));
+        self::assertSame(503, $this->json($reponse)['status']);
     }
 
     public function test_post_cours_cree_et_renvoie_201_avec_location(): void

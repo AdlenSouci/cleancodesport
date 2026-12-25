@@ -40,6 +40,8 @@ final class CreerApplicationHttp
         VerificateurJeton $verificateurJeton,
         ?DesinscrireParticipant $desinscrireParticipant = null,
         ?AnnulerCours $annulerCours = null,
+        ?LimiteurDebit $limiteurDebit = null,
+        int $limiteDebit = LimiteurDebitMiddleware::LIMITE_PAR_DEFAUT,
     ): \Slim\App {
         $app = AppFactory::create();
         $app->addBodyParsingMiddleware();
@@ -70,6 +72,12 @@ final class CreerApplicationHttp
                 return self::probleme($request, $response, $exception);
             }
         );
+
+        $app->add(new LimiteurDebitMiddleware(
+            $limiteurDebit ?? new LimiteurDebitEnMemoire(),
+            $limiteDebit,
+            $app->getResponseFactory(),
+        ));
 
         return $app;
     }
