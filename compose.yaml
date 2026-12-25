@@ -27,11 +27,18 @@ services:
   redis:
     image: redis:7.4
     ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   auth-service:
     build: ./auth-service
     environment:
       DATABASE_URL: postgres://app:app@postgres:5432/auth
+      REDIS_URL: redis://redis:6379
+      AUTH_RATE_LIMIT_MAX: "${AUTH_RATE_LIMIT_MAX:-5}"
       ROLES_ADMIN: admin@exemple.fr
       # Contrat JWT partagé avec le service métier (README, « Contrat d'intégration »)
       JWT_ISSUER: http://auth-service:3001
@@ -39,6 +46,7 @@ services:
     ports: ["3001:3001"]
     depends_on:
       postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
 
   # Service métier : dans n'importe quel langage, construit par son Dockerfile (voir README,
   # « Contrat d'intégration »).

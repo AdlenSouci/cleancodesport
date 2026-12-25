@@ -2,7 +2,10 @@ import { Inscrire, Rafraichir, SeConnecter, SeDeconnecter } from "../../src/appl
 import { HacheurArgon2 } from "../../src/infrastructure/crypto/argon2";
 import { FabriqueJetonOpaqueAleatoire } from "../../src/infrastructure/crypto/jeton-opaque";
 import { EmetteurJwtJose } from "../../src/infrastructure/crypto/jwt";
-import { construireApp } from "../../src/infrastructure/http/app";
+import {
+  construireApp,
+  type ConfigurationLimiteurConnexion,
+} from "../../src/infrastructure/http/app";
 import { LimiteurMemoire } from "../../src/infrastructure/http/limiteur-debit";
 import {
   RefreshTokenRepositoryMemoire,
@@ -13,7 +16,7 @@ import { GenerateurUuid, HorlogeSysteme, RolesParConfiguration } from "../../src
 export const ISSUER = "http://auth-service:3001";
 export const AUDIENCE = "sport-service";
 
-export async function appDeTest() {
+export async function appDeTest(configurationLimiteur: ConfigurationLimiteurConnexion = {}) {
   const utilisateurs = new UtilisateurRepositoryMemoire();
   const refreshTokens = new RefreshTokenRepositoryMemoire();
   const hacheur = new HacheurArgon2();
@@ -28,5 +31,5 @@ export async function appDeTest() {
     rafraichir: new Rafraichir(utilisateurs, emetteur, fabrique, refreshTokens, ids, horloge),
     seDeconnecter: new SeDeconnecter(fabrique, refreshTokens, horloge),
     jwks: () => emetteur.jwks(),
-  }, new LimiteurMemoire());
+  }, { limiteur: new LimiteurMemoire(), ...configurationLimiteur });
 }

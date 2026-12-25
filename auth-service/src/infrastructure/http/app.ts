@@ -23,6 +23,11 @@ export interface CasUsageAuth {
   jwks: () => Promise<{ keys: JWK[] }>;
 }
 
+export interface ConfigurationLimiteurConnexion {
+  limiteur?: LimiteurDebit;
+  limite?: number;
+}
+
 const CorpsRefreshToken = z.object({
   refreshToken: z.string().min(1).max(512),
 });
@@ -38,7 +43,7 @@ const IdentifiantsConnexion = z.object({
 });
 
 const DUREE_JETON_ACCES_SECONDES = 15 * 60;
-const LIMITE_CONNEXION = 5;
+export const LIMITE_CONNEXION_PAR_DEFAUT = 5;
 const FENETRE_CONNEXION_SECONDES = 60;
 
 const TYPE_BASE = "https://exemple.fr/problemes/";
@@ -66,8 +71,10 @@ function valider<T>(schema: z.ZodType<T>, donnees: unknown): T {
 
 export async function construireApp(
   cas: CasUsageAuth,
-  limiteurConnexion: LimiteurDebit = new LimiteurMemoire(),
+  configurationLimiteur: ConfigurationLimiteurConnexion = {},
 ): Promise<FastifyInstance> {
+  const limiteurConnexion = configurationLimiteur.limiteur ?? new LimiteurMemoire();
+  const limiteConnexion = configurationLimiteur.limite ?? LIMITE_CONNEXION_PAR_DEFAUT;
   const app = Fastify({ logger: process.env.NODE_ENV !== "test" });
   await app.register(swagger, { mode: "static", specification: { path: CONTRAT, baseDir: "" } });
   await app.register(swaggerUi, { routePrefix: "/docs" });
@@ -102,7 +109,7 @@ export async function construireApp(
 
     const decision = await limiteurConnexion.verifier(
       `connexion:${req.ip}`,
-      LIMITE_CONNEXION,
+      limiteConnexion,
       FENETRE_CONNEXION_SECONDES,
     );
     reply

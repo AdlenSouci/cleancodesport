@@ -107,4 +107,33 @@ describe("Connexion et JWKS", () => {
     expect(reponses.every((reponse) => reponse.statusCode === 200)).toBe(true);
     expect(reponses.every((reponse) => reponse.headers["ratelimit-limit"] === undefined)).toBe(true);
   });
+
+  it("échoue la connexion si le limiteur est indisponible au lieu de désactiver la protection", async () => {
+    const appAvecRedisIndisponible = await appDeTest({
+      limiteur: {
+        verifier: async () => {
+          throw new Error("Redis indisponible");
+        },
+      },
+    });
+    const reponse = await appAvecRedisIndisponible.inject({
+      method: "POST",
+      url: "/auth/connexion",
+      payload: IDENTIFIANTS,
+    });
+
+    expect(reponse.statusCode).toBe(500);
+    expect(reponse.json()).toMatchObject({ status: 500 });
+  });
+
+  it("applique la limite de connexion configurée", async () => {
+    const appAvecLimiteBasse = await appDeTest({ limite: 1 });
+    const reponses = await Promise.all([
+      appAvecLimiteBasse.inject({ method: "POST", url: "/auth/connexion", payload: IDENTIFIANTS }),
+      appAvecLimiteBasse.inject({ method: "POST", url: "/auth/connexion", payload: IDENTIFIANTS }),
+    ]);
+
+    expect(reponses.map((reponse) => reponse.statusCode)).toEqual([401, 429]);
+    expect(reponses.map((reponse) => reponse.headers["ratelimit-limit"])).toEqual(["1", "1"]);
+  });
 });
