@@ -66,7 +66,18 @@ HTML;
         $app->get('/cours', function (Request $request, Response $response) use ($listerCours, $valideur): Response {
             [$limit, $offset] = self::paginationDepuisRequete($request, $valideur);
             $page = $listerCours->executer($limit, $offset);
-            return self::json($response, CoursJson::depuisPage($page));
+            $json = self::encoderJson(CoursJson::depuisPage($page));
+            $etag = '"' . hash('sha256', $json) . '"';
+            $response = $response
+                ->withHeader('Cache-Control', 'no-cache')
+                ->withHeader('ETag', $etag);
+
+            if (self::ifNoneMatchCorrespond($request->getHeaderLine('If-None-Match'), $etag)) {
+                return $response->withStatus(304);
+            }
+
+            $response->getBody()->write($json);
+            return $response->withHeader('Content-Type', 'application/json');
         });
 
         $app->post('/cours', function (Request $request, Response $response) use ($creerCours, $valideur): Response {
@@ -217,7 +228,31 @@ HTML;
     /** @param array<string, mixed> $payload */
     private static function json(Response $response, array $payload): Response
     {
-        $response->getBody()->write(json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+        $response->getBody()->write(self::encoderJson($payload));
         return $response->withHeader('Content-Type', 'application/json');
+    }
+
+    /** @param array<string, mixed> $payload */
+    private static function encoderJson(array $payload): string
+    {
+        return json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+    }
+
+    private static function ifNoneMatchCorrespond(string $ifNoneMatch, string $etag): bool
+    {
+        foreach (explode(',', $ifNoneMatch) as $candidat) {
+            $candidat = trim($candidat);
+            if ($candidat === '*') {
+                return true;
+            }
+            if (str_starts_with($candidat, 'W/')) {
+                $candidat = substr($candidat, 2);
+            }
+            if ($candidat === $etag) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

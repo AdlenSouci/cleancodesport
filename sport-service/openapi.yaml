@@ -44,15 +44,29 @@ paths:
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Offset"
+        - name: If-None-Match
+          in: header
+          required: false
+          description: Retourne 304 si l'un des ETag fournis correspond à la représentation actuelle
+          schema: { type: string }
       responses:
         "200":
           description: Page de cours
           headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
             RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
             RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/PageCours" }
+        "304":
+          description: La représentation n'a pas changé depuis l'ETag fourni ; réponse sans corps
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+            RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
         "400": { $ref: "#/components/responses/Probleme" }
         "401": { $ref: "#/components/responses/NonAuthentifie" }
         "429": { $ref: "#/components/responses/LimiteDebit" }
@@ -207,6 +221,14 @@ paths:
 
 components:
   headers:
+    ETag:
+      description: Empreinte forte de la représentation JSON
+      required: true
+      schema: { type: string }
+    CacheControl:
+      description: Revalider la représentation avant de la réutiliser
+      required: true
+      schema: { type: string, const: no-cache }
     RateLimitLimit:
       description: Nombre maximal de requêtes autorisées par IP sur la fenêtre (1000 par défaut)
       required: true

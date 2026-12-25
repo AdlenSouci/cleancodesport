@@ -196,6 +196,57 @@ final class RoutesCoursTest extends TestCase
         $this->assertSame('cours-1', $corps['items'][0]['id']);
     }
 
+    public function test_get_cours_retourne_un_etag_calcule_sur_les_octets_json_et_no_cache(): void
+    {
+        $this->unCoursDe(10);
+
+        $reponse = $this->appeler('GET', '/cours');
+        $corps = (string) $reponse->getBody();
+        $etagAttendu = '"' . hash('sha256', $corps) . '"';
+
+        self::assertSame(200, $reponse->getStatusCode());
+        self::assertSame($etagAttendu, $reponse->getHeaderLine('ETag'));
+        self::assertSame('no-cache', $reponse->getHeaderLine('Cache-Control'));
+    }
+
+    public function test_get_cours_renvoie_304_sans_corps_pour_un_etag_correspondant(): void
+    {
+        $this->unCoursDe(10);
+        $initiale = $this->appeler('GET', '/cours');
+        $etag = $initiale->getHeaderLine('ETag');
+        $requete = $this->requetes->createServerRequest('GET', '/cours')
+            ->withHeader('Authorization', 'Bearer jeton-test')
+            ->withHeader('If-None-Match', '"ancien", W/' . $etag);
+
+        $reponse = $this->app->handle($requete);
+
+        self::assertSame(304, $reponse->getStatusCode());
+        self::assertSame('', (string) $reponse->getBody());
+        self::assertSame($etag, $reponse->getHeaderLine('ETag'));
+        self::assertSame('no-cache', $reponse->getHeaderLine('Cache-Control'));
+    }
+
+    public function test_get_cours_renvoie_la_nouvelle_representation_si_l_etag_est_perime(): void
+    {
+        $this->unCoursDe(10);
+        $etagPerime = $this->appeler('GET', '/cours')->getHeaderLine('ETag');
+        $this->appeler('POST', '/cours', [
+            'intitule' => 'Pilates',
+            'places' => 8,
+            'debut' => '2026-12-02T10:00:00+01:00',
+        ]);
+        $requete = $this->requetes->createServerRequest('GET', '/cours')
+            ->withHeader('Authorization', 'Bearer jeton-test')
+            ->withHeader('If-None-Match', $etagPerime);
+
+        $reponse = $this->app->handle($requete);
+
+        self::assertSame(200, $reponse->getStatusCode());
+        self::assertNotSame($etagPerime, $reponse->getHeaderLine('ETag'));
+        self::assertSame(2, $this->json($reponse)['total']);
+        self::assertSame('no-cache', $reponse->getHeaderLine('Cache-Control'));
+    }
+
     public function test_get_cours_par_id_renvoie_200(): void
     {
         $this->appeler('POST', '/cours', [
